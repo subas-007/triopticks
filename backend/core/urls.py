@@ -1,0 +1,64 @@
+from django.conf import settings
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from rest_framework.permissions import AllowAny
+from rest_framework.routers import DefaultRouter
+
+from core.views import (
+    CHOICE_FIELDS,
+    AuditLogView,
+    BuildView,
+    ChoicesView,
+    FilteringLabelViewSet,
+    HealthView,
+    PerimeterViewSet,
+)
+from global_settings.views import FeatureFlagsView, GlobalSettingsView
+from iam.auth_views import ChangePasswordView, CurrentUserView, FirstRunView, LoginView, LogoutView
+from iam.views import (
+    FolderViewSet,
+    PermissionViewSet,
+    PersonalAccessTokenViewSet,
+    RoleAssignmentViewSet,
+    RoleViewSet,
+    UserGroupViewSet,
+    UserViewSet,
+)
+
+router = DefaultRouter()
+router.include_root_view = False
+router.register("folders", FolderViewSet, basename="folders")
+router.register("perimeters", PerimeterViewSet, basename="perimeters")
+router.register("users", UserViewSet, basename="users")
+router.register("user-groups", UserGroupViewSet, basename="user-groups")
+router.register("roles", RoleViewSet, basename="roles")
+router.register("role-assignments", RoleAssignmentViewSet, basename="role-assignments")
+router.register("permissions", PermissionViewSet, basename="permissions")
+router.register("filtering-labels", FilteringLabelViewSet, basename="filtering-labels")
+router.register("iam/auth-tokens", PersonalAccessTokenViewSet, basename="auth-tokens")
+
+choice_patterns = [
+    path(f"{key}/", ChoicesView.as_view(resource_field=key), name=f"choices-{key.replace('/', '-')}")
+    for key in CHOICE_FIELDS
+]
+
+urlpatterns = [
+    path("health/", HealthView.as_view(), name="health"),
+    path("build/", BuildView.as_view(), name="build"),
+    path("iam/login/", LoginView.as_view(), name="login"),
+    path("iam/logout/", LogoutView.as_view(), name="logout"),
+    path("iam/current-user/", CurrentUserView.as_view(), name="current-user"),
+    path("iam/change-password/", ChangePasswordView.as_view(), name="change-password"),
+    path("iam/first-run/", FirstRunView.as_view(), name="first-run"),
+    path("settings/global/", GlobalSettingsView.as_view(), name="settings-global"),
+    path("settings/feature-flags/", FeatureFlagsView.as_view(), name="settings-feature-flags"),
+    path("audit-log/", AuditLogView.as_view(), name="audit-log"),
+    path("schema/", SpectacularAPIView.as_view(permission_classes=[AllowAny]), name="schema"),
+    *choice_patterns,
+    path("", include(router.urls)),
+]
+
+if settings.DEBUG:
+    urlpatterns.append(
+        path("schema/swagger/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger")
+    )
