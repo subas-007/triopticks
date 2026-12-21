@@ -1,0 +1,45 @@
+# Triopticks GRC Platform — Engineering Artifact Pack (pre-development)
+
+| Item | Value |
+|---|---|
+| Product | Self-hosted, API-first GRC platform named **Triopticks** (confirmed, OQ-01 resolved) |
+| Source of truth | `# Complete Build Specification Self.txt` (the "Spec"), sections cited as **§n.n** |
+| Pack version | 0.1 (baseline for R1) |
+| Date | 2026-12-21 |
+| Status | Draft for review. No code written yet. OQ-01, OQ-03, OQ-04 resolved 2026-12-21; UI mockups (menu structure + "Clear Blue" palette) approved 2026-12-21 (OQ-20). Remaining Phase 0 blocker: OQ-02 (versions). |
+
+## How to read this pack
+
+| # | Artifact | Purpose | Who signs off |
+|---|---|---|---|
+| 01 | [Software Requirements Specification](01-SRS.md) | Numbered functional (FR) and non-functional (NFR) requirements derived from the Spec | Product owner |
+| 02 | [Feature Catalog & Traceability Matrix](02-Features-and-Traceability.md) | Features → requirements → Spec section → design → tests → UAT. Shows how the application aligns with each feature | Product owner, QA lead |
+| 03 | [Architecture & Design](03-Architecture.md) | Context, containers, components, sequences, deployment | Tech lead |
+| 04 | [Data Flow Diagrams](04-DFD.md) | DFD level 0, 1 and level-2 for the critical processes | Tech lead, security |
+| 05 | [Logic Gates & Decision Tables](05-Logic-Gates.md) | Every business/security rule expressed as boolean gates, truth tables and state machines; these become unit tests 1:1 | Tech lead, QA |
+| 06 | [Data Model (ERD)](06-Data-Model.md) | Entity relationships, scoping, invariants | Tech lead |
+| 07 | [Success Criteria](07-Success-Criteria.md) | Measurable criteria per phase and for R1 acceptance, KPIs | Product owner |
+| 08 | [Development Plan](08-Development-Plan.md) | WBS, phases, sprints, milestones, dependencies, gates, RACI | Delivery lead |
+| 09 | [Test Strategy & Plan](09-Test-Strategy.md) | Test levels, environments, entry/exit, coverage gates, defect policy | QA lead |
+| 10 | [UAT Test Cases](10-UAT-Test-Cases.md) | Business-facing acceptance scripts per persona | Business users |
+| 11 | [Risks & Open Questions](11-Risks-and-Open-Questions.md) | Project risk register + Spec ambiguities that need a decision before or during Phase 1 | Product owner |
+| 12 | [UI Design Baseline](12-UI-Design-Baseline.md) | Approved sidebar structure and colour palette | Product owner |
+| — | [ADRs](decisions/) | Decisions already taken where the Spec is silent | Tech lead |
+
+## ID conventions used across the pack
+
+| Prefix | Meaning | Example |
+|---|---|---|
+| `FR-<AREA>-nn` | Functional requirement | `FR-IAM-07` |
+| `NFR-<CAT>-nn` | Non-functional requirement | `NFR-SEC-03` |
+| `F-nn` | Feature (user-visible capability) | `F-12 Assignment workflow` |
+| `LG-nn` | Logic gate / decision table | `LG-04 Auditee edit gate` |
+| `SC-nn` | Success criterion | `SC-07` |
+| `UAT-<AREA>-nn` | UAT case | `UAT-CMP-05` |
+| `AT-…` | Automated test suite (pytest / vitest / playwright) | `AT-IAM-ORACLE` |
+| `OQ-nn` | Open question | `OQ-03` |
+| `ADR-nnnn` | Architecture decision record | `ADR-0002` |
+
+## Release scope reminder (§1.4)
+
+Only **R1** is planned in detail. R2/R3 items appear in the requirement list marked *Deferred* so the R1 data model does not block them, but no R2/R3 work is scheduled.

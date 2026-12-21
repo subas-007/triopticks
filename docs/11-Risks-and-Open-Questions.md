@@ -1,0 +1,45 @@
+# 11 — Project Risks & Open Questions
+
+## 1. Open questions found while analysing the Spec
+
+Per §0.5, contradictions are recorded instead of being silently resolved. Each has a **proposed resolution**; items marked **Blocking** need the product owner's decision before Phase 1 code starts. This list seeds `docs/OPEN_QUESTIONS.md` in the repository.
+
+| ID | Spec ref | Issue | Proposed resolution | Blocking | Owner |
+|---|---|---|---|---|---|
+| OQ-01 | §2.4 | Product name: the Spec writes `Triopticks`; the project folder is `Trioptiks`. | **Resolved 2026-12-21 by product owner: `Triopticks`.** Stored once in `settings.PRODUCT_NAME` and `frontend/src/lib/config.ts`. The folder name `Trioptiks` is not a product name and is not used in code. | Resolved | Product owner |
+| OQ-02 | §3 | Versions must be checked against registries before Phase 1 (the Spec mentions Django 6.x and SvelteKit 3.x in the source, but asks for Django ≥ 5.2 and SvelteKit 2+). | Phase 0 task 0.2: pick the newest stable major for each, record in ADR-0001, never mix majors. | **Yes** | Tech lead |
+| OQ-03 | §6.2, §6.3, §7.6 | Auditee scoping clashes with the pure folder resolver. The matrix gives Auditee "V (only via assignment)" on audits, "V C (assignment-gated)" on RAs and "VAC (on assigned items)" on evidence. A plain folder grant would expose every audit in the domain. | **Resolved 2026-12-21 by product owner: assignment-only access (ADR-0004 accepted).** The Auditee role holds **no** folder-level view/change on ComplianceAssessment, RequirementAssessment or Evidence. An `assignment_scope(user)` function **inside `iam/rbac.py`** adds view on the assigned audits/RAs and the gated change of LG-04. Still one authorization path; the oracle test is extended with assignments. | Resolved | Tech lead + PO |
+| OQ-04 | §7.6 vs §9.1 | Locked audit: §7.6 says 403 `"Audit is locked."`; §9.1 lists 409 "for invalid state transitions and locks". | **Resolved 2026-12-21 by product owner: 403** with the exact §7.6 message `"Audit is locked."` (the more specific rule). 409 stays reserved for invalid state transitions and draft-only edits. Document in `docs/api.md`. | Resolved | PO |
+| OQ-05 | §6.1, §6.2 | Users live in root, but domain roles have "V" on User. Domain grants don't cover root, so the resolver as written would hide all users from managers/analysts, and owner/assignee pickers would be empty. | Resolver rule: `view_user` is granted to every active user who holds at least one role assignment, limited to the fields `{id, email, first_name, last_name}`; Auditee sees self only. | No (decide in S1) | Tech lead |
+| OQ-06 | §5 | ref_id "count+1" gives duplicates after a deletion (e.g. AC-1, AC-2, delete AC-1, next is AC-2 again). | ADR-0005: `max(n)+1` per (model, folder) under `select_for_update`. | No | Tech lead |
+| OQ-07 | §6.5 | Overlapping assignments are a "SHOULD", but the next sentence requires a 400. | Treat as MUST (400). | No | — |
+| OQ-08 | §14 E2E-3 | "Appears overdue on dashboard after date change" needs a way to move time in a running system. | ADR-0006: a single `core.clock.today()`; an admin-only test endpoint enabled only when `E2E_CLOCK_ENABLED=True`, never in production images. Alternative: seed a control whose ETA is today and edit it to yesterday. | No | Tech lead |
+| OQ-09 | §12 | `risks.high` when a matrix has no level named "High" and no tolerance is undefined. | Exclude those scenarios and expose `risks.high_unclassified_count`. | No | PO |
+| OQ-10 | — | The Spec has no performance targets. | Adopt NFR-PRF-01 (lists p95 ≤ 500 ms, tree ≤ 1 s) as a non-blocking smoke test. | No | PO |
+| OQ-11 | §13, App. B | The demo library must have 16 requirements, 10 reference controls and 6 threats; Appendix B gives 3, 2 and 1. | Phase 0 task 0.4: author the rest in the same synthetic style (sections GOV, ACC, OPS, RES; CC0), reviewed by the PO. | No | Tech lead |
+| OQ-12 | §6.5, §13 | Seed data needs past due dates and overdue ETAs, but create forbids `due_date < today`. | The seed writes through model services, not API serializers. Document that this is the only bypass. | No | — |
+| OQ-13 | §7.2–7.4 | Rounding is unspecified, and Python `round` uses banker's rounding. | ADR-0007: half-up in both backend and frontend preview. | No | — |
+| OQ-14 | §7.6 | "Users holding only the Auditee role": what about a user who is Auditee in domain A and Analyst in domain B? | Evaluate per folder: in the RA's folder, if the user has `change_requirementassessment` via any role, then the normal path applies; otherwise the auditee gate applies. | No | — |
+| OQ-15 | §6.2 | Domain manager has "V C (own)" on Folder, but it's not said whether they can create sub-domains. | No: creating a domain needs `add_folder` (Administrator only) in R1. | No | PO |
+| OQ-16 | §8.1 | Throttle counters must be shared by several gunicorn workers, and R1 has no Redis. | ADR-0003: Django database cache table. | No | — |
+| OQ-17 | §11.3.1 | "Load demo data" needs `DEMO_PASSWORD`. What happens if it is unset? | The endpoint returns 400 "DEMO_PASSWORD is not configured", and the button explains it. | No | — |
+| OQ-18 | §6.2 | The Approver role has nothing to approve in R1 (risk acceptance is R2). | Keep the role (shape only); it acts as a viewer in R1. Document in the user guide. | No | — |
+| OQ-20 | §11.1 | The approved UI mockups (2026-12-21) group the sidebar as Workspace · Compliance · Risk · Controls & assets · Catalog · Administration (pinned to bottom) · Settings/Help, which may differ from the grouping order in §11.1. | **Resolved 2026-12-21 by product owner: the approved mockup order is binding** for `navData.ts`. Visibility rule LG-23 is unchanged (an item shows only with `view_<model>` somewhere; auditees see only My assignments). | Resolved | PO |
+| OQ-19 | §6.6 | Should Evidence status `expired` be stored or computed? R1 says computed on read, R2 adds a job. | Return a computed `effective_status`; leave stored `status` untouched until R2. | No | — |
+
+## 2. Project risk register
+
+| ID | Risk | Likelihood | Impact | Mitigation | Owner |
+|---|---|---|---|---|---|
+| R-01 | Authorization defect leaks data across domains | Medium | Critical | Resolver first; oracle + generated role matrix in CI; one access path with a grep gate; every security bug adds a regression case | Tech lead |
+| R-02 | Scope creep into R2/R3 | High | High | §18.9; PR checklist "is this R1?"; deferred items listed in the SRS | PO |
+| R-03 | Stack version drift / breaking majors (Svelte 5 runes, Tailwind 4, Django 6) | Medium | Medium | Phase 0 version ADR; lockfiles; Renovate limited to patch versions during R1 | Tech lead |
+| R-04 | License contamination from the AGPL source or `enterprise/` | Low | Critical | Clean-room rule; reviewers check for copied code; NOTICE.md process; only the synthetic library | Tech lead |
+| R-05 | AI agent reports success without evidence | Medium | High | Pasted test output is mandatory in phase reports; gates checked by a human | Supervising dev |
+| R-06 | E2E flakiness hides regressions | Medium | Medium | Deterministic seed + clock; run flows twice for the gate; no arbitrary sleeps | Dev |
+| R-07 | Accessibility left to the end | Medium | Medium | axe in CI from Phase 1 on the shell; component-level a11y in the generic CRUD | Dev |
+| R-08 | `viewable_ids` / closure queries are slow on big trees | Low | Medium | Closure table with indexes; per-request memoization; perf smoke test | Dev |
+| R-09 | File-upload vulnerabilities (polyglots, XSS through downloads) | Medium | High | Magic-byte detection, deny list, sandbox headers, no public path, tests | Security |
+| R-10 | A single developer is a bottleneck for reviews | High | Medium | Small slices; automated gates; a time-boxed review per slice | Delivery lead |
+| R-11 | Open questions stay unresolved and block Phase 1 | Medium | High | Resolve OQ-01…04 in Phase 0 (1 week time-box) | PO |
+| R-12 | Copyrighted framework content gets imported and bundled | Low | High | Bundle allow-list check in CI; `copyright` field required | PO |
