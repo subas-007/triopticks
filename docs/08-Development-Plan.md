@@ -42,10 +42,10 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 | WBS | Task | Output |
 |---|---|---|
 | 0.1 | Resolve blocking open questions OQ-01 (name), OQ-03 (auditee scoping), OQ-04 (lock status code) | **Done 2026-12-21**: Triopticks; assignment-only (ADR-0004); 403 |
-| 0.2 | Verify every stack version against registries (Python, Django, DRF, SvelteKit, Svelte, Tailwind, Postgres…) | ADR-0001 version table |
-| 0.3 | Confirm the workspace is a new repo, not the source repo (§18.1) | Checklist entry |
-| 0.4 | Author the remaining 13 synthetic requirements + 8 reference controls + 5 threats for the demo library | `library/demo/demo-security-baseline.yaml` draft |
-| 0.5 | Set up CI skeleton (lint, type-check, test, coverage, audit, gitleaks, grep rule) | Pipeline green on empty repo |
+| 0.2 | Verify every stack version against registries (Python, Django, DRF, SvelteKit, Svelte, Tailwind, Postgres…) | **Done 2026-12-21**: [ADR-0001](decisions/0001-stack-versions.md) |
+| 0.3 | Confirm the workspace is a new repo, not the source repo (§18.1) | **Done 2026-12-21**: [CHANGELOG](CHANGELOG.md) Phase 0 checklist |
+| 0.4 | Author the remaining 13 synthetic requirements + 8 reference controls + 5 threats for the demo library | **Drafted 2026-12-21**: `backend/library/demo/demo-security-baseline.yaml` (PO review pending) |
+| 0.5 | Set up CI skeleton (lint, type-check, test, coverage, audit, gitleaks, grep rule) | **Done 2026-12-21**: `.github/workflows/ci.yml` (green locally; GitHub run on first push) |
 
 ### Phase 1 — Foundation (S1–S2)
 | WBS | Slice | Key requirements | Tests |

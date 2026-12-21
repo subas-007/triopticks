@@ -6,7 +6,7 @@
 | Source of truth | `# Complete Build Specification Self.txt` (the "Spec"), sections cited as **§n.n** |
 | Pack version | 0.1 (baseline for R1) |
 | Date | 2026-12-21 |
-| Status | Draft for review. No code written yet. OQ-01, OQ-03, OQ-04 resolved 2026-12-21; UI mockups (menu structure + "Clear Blue" palette) approved 2026-12-21 (OQ-20). Remaining Phase 0 blocker: OQ-02 (versions). |
+| Status | Draft for review. No code written yet. OQ-01, OQ-03, OQ-04 resolved 2026-12-21; UI mockups (menu structure + "Clear Blue" palette) approved 2026-12-21 (OQ-20). OQ-02 resolved 2026-12-21 (ADR-0001). Phase 0 complete except PO review of the demo library (OQ-11, non-blocking); see [CHANGELOG](CHANGELOG.md). |
 
 ## How to read this pack
 
