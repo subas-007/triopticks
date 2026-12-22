@@ -4,4 +4,4 @@ set -eu
 python manage.py migrate --noinput
 python manage.py bootstrap_admin
 exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers "${GUNICORN_WORKERS:-3}" \
-  --worker-tmp-dir /tmp --access-logfile - --forwarded-allow-ips="*"
+  --worker-tmp-dir /tmp --no-control-socket --access-logfile - --forwarded-allow-ips="*"
