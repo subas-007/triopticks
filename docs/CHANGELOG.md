@@ -11,6 +11,7 @@
   - The account menu item that opens Preferences is now called *Preferences*, not *Profile*.
   - A `?folder=` the user can't see no longer shows as a filter chip.
   - The assignment form's requirements group no longer doubles its spacing.
+- Brand: the owner's TRIOPTIX wordmark replaces the placeholder triangle mark, in the sidebar and on the sign-in pages. It is cut from the supplied picture with a transparent background (`static/brand/logo.png`); the dark scheme uses a copy with the navy lifted to light blue (`logo-dark.png`). The logo is a theme token (`--logo`), so the dark scheme re-points it like any colour. The product name stays in the heading and link as visually hidden text, so screen readers still announce it. The favicons (32, 192, Apple touch) are the wordmark's "X". axe: 0 violations on sign-in and dashboard, light and dark. The unused `accent-amber` token is removed.
 
 **Decisions**
 1. The cross-audit list is the shared generic list. A new registry option `openAt` sends each row to the page that manages it, labelled *Open*, with no Add, Edit, Delete or detail page; `/requirement-assignments/<id>` redirects to the audit's assignments page.

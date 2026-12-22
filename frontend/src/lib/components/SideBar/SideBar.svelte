@@ -15,12 +15,9 @@
 </script>
 
 <nav aria-label={m.nav_main()} class="flex h-full flex-col bg-surface">
-	<a href="/analytics" class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-		<svg aria-hidden="true" viewBox="0 0 24 24" class="size-6">
-			<path d="M12 3 21 19H3Z" class="fill-accent-teal" />
-			<circle cx="12" cy="14" r="3" class="fill-accent-amber" />
-		</svg>
-		<span class="font-heading text-lg font-semibold text-text">{m.product_name()}</span>
+	<a href="/analytics" class="flex h-14 shrink-0 items-center border-b border-border px-4">
+		<span aria-hidden="true" class="brand-logo h-5"></span>
+		<span class="sr-only">{m.product_name()}</span>
 	</a>
 
 	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">

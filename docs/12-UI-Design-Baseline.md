@@ -25,8 +25,8 @@ Approved by the product owner from the frontend mockups (10 boards: sign-in, das
 | primary | `#2563EB` | buttons, links, focus, selected nav icon |
 | primary-hover | `#1D4ED8` | hover, selected nav text |
 | primary-subtle | `#EFF6FF` | selected nav item, info chips |
-| accent-teal | `#0D9488` | logo, "Submitted" chip (`#0F766E` on `#F0FDFA`) |
-| accent-amber | `#F59E0B` | logo only |
+| accent-teal | `#0D9488` | "Submitted" chip (`#0F766E` on `#F0FDFA`) |
+| logo | `static/brand/logo.png` | the wordmark (sidebar, sign-in pages); dark scheme: `logo-dark.png`, navy lifted to light blue. Favicons are the wordmark's "X". |
 | text | `#0F172A` | body text |
 | text-muted | `#475569` | secondary text (≥ 4.5:1 on white and page) |
 | border-input | `#CBD5E1` | form controls |

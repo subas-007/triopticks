@@ -17,7 +17,6 @@
 	--color-primary-subtle: #eff6ff;
 	--color-on-primary: #ffffff;
 	--color-accent-teal: #0d9488;
-	--color-accent-amber: #f59e0b;
 	--color-text: #0f172a;
 	--color-text-muted: #475569;
 	--color-border-input: #cbd5e1;
@@ -49,8 +48,14 @@
 	--radius-lg: 0.5rem;
 }
 
+/* The brand wordmark is a token too: the dark scheme re-points it to the lightened version. */
+:root {
+	--logo: url('/brand/logo.png');
+}
+
 /* P2 — dark scheme; `system` follows the OS. */
 .dark {
+	--logo: url('/brand/logo-dark.png');
 	--color-primary: #3b82f6;
 	--color-primary-hover: #60a5fa;
 	--color-primary-subtle: #172554;
@@ -68,6 +73,7 @@
 
 @media (prefers-color-scheme: dark) {
 	.system {
+		--logo: url('/brand/logo-dark.png');
 		--color-primary: #3b82f6;
 		--color-primary-hover: #60a5fa;
 		--color-primary-subtle: #172554;
@@ -96,6 +102,13 @@
 	:focus-visible {
 		@apply outline-2 outline-offset-2 outline-primary;
 	}
+}
+
+/* The wordmark (static/brand, 744 × 96). Set its height; the width follows. */
+@utility brand-logo {
+	display: inline-block;
+	aspect-ratio: 744 / 96;
+	background: var(--logo) left center / contain no-repeat;
 }
 
 /* Shared control classes — the single place a button, input or card is styled. */
