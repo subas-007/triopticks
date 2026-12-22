@@ -5,6 +5,7 @@
 **Done**
 - OQ-25 resolved: *Compliance → Assignments* (`/requirement-assignments`) lists every assignment the user may view, across audits. It has the shared list's search (audit name or reference, assignee email or name), filters (domain, audit, status, assignee), sort, paging and CSV export. Each row opens on its audit's assignments page, where assignments are still created, started, reviewed and closed. The API list gained `search`, the `folder` filter and ordering by audit name.
 - `make env` creates `.env` with random secrets using only a POSIX shell, and `make up`, `make setup` and `make e2e` run it. A clean host needs only Docker and `make`: `git clone … && make up`. `make up` now waits until every service is healthy.
+- README timing run. From a fresh clone of GitHub `phase-1-foundation` (6b12674): `.env` from the `make env` recipe, then a build with `--no-cache --pull` and `up --wait`. **53 s** to a healthy stack; `/api/health/` returned `ok` and `/` redirected to sign-in. The base images (about 0.5 GB) were already on the machine, so their download comes on top on a really clean host: about 1–2 minutes at 50 Mbit/s. That is well inside the DoD of 15 minutes. The README now gives this figure, and says that until the merge the work is on `phase-1-foundation` (a plain clone gets `main`, which holds only Phase 0).
 - UI items left open earlier:
   - The scenario editor's residual warning is written like the shared banner (border, padding, type) in the high-risk tone.
   - The account menu item that opens Preferences is now called *Preferences*, not *Profile*.
@@ -55,7 +56,7 @@ Branch `phase-1-foundation`: ba968a9 (3.1, 3.2, 3.4 API), 706c7eb (3.5, 3.6 API)
 
 **Not done**
 - No `LICENSE` file (OQ-24, owner's decision).
-- The README timing run (DoD: ≤ 15 minutes on a clean host) is for UAT 4.1. Locally a cold `make up` builds in a few minutes.
+- The README timing run (DoD: ≤ 15 minutes on a clean host): done after G3, see the section above. A run on a really clean host is still for UAT 4.1.
 - CI hasn't been confirmed on GitHub from this machine (no `gh`). Every CI step was run locally.
 
 **Known open items** (from the UI check; 2 rounds, calibrated with one planted deviation, which it found)

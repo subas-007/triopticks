@@ -8,7 +8,7 @@ heatmaps, and a dashboard of what needs attention.
 The engineering documents are in [`docs/`](docs/00-INDEX.md) and the API reference in
 [`docs/api.md`](docs/api.md).
 
-## Run it (about 10 minutes)
+## Run it (a few minutes)
 
 To run it you need only Docker with Compose v2 and `make`. For development you also need Python 3.14
 with [uv](https://docs.astral.sh/uv/) and Node 24+ with pnpm.
@@ -18,8 +18,13 @@ git clone https://github.com/subas-007/triopticks.git && cd triopticks
 make up     # creates .env with random secrets, then PostgreSQL, API, web app and Caddy on https://localhost:8443
 ```
 
+Until release 1 is merged into `main`, the work is on the `phase-1-foundation` branch: run
+`git checkout phase-1-foundation` before `make up`.
+
 `make up` returns once every service is healthy. On a first run most of the time goes into
-downloading base images and building the two app images.
+downloading the base images (about 0.5 GB) and building the two app images. Measured on
+2026-12-23 from a fresh clone, with nothing cached but the base images: 53 seconds from
+`make up` to a healthy stack.
 
 Open <https://localhost:8443>. Your browser warns about the certificate: Caddy issues a local one
 (`tls internal`). The first visit opens **First run**:
