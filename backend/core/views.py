@@ -19,12 +19,16 @@ from rest_framework.views import APIView
 from core.api import BaseModelSerializer, BaseModelViewSet, ScopedRelatedField, choices_payload
 from core.models import (
     AppliedControl,
+    Asset,
     ComplianceAssessment,
     Evidence,
     FilteringLabel,
     Perimeter,
     RequirementAssessment,
     RequirementAssignment,
+    RiskAssessment,
+    RiskScenario,
+    Vulnerability,
 )
 from core.pagination import DefaultPagination
 from core.services import next_ref_id
@@ -220,6 +224,13 @@ CHOICE_FIELDS: dict[str, tuple[Any, str]] = {
     "applied-controls/category": (AppliedControl, "category"),
     "applied-controls/csf_function": (AppliedControl, "csf_function"),
     "evidences/status": (Evidence, "status"),
+    "assets/type": (Asset, "type"),
+    "assets/criticality": (Asset, "criticality"),
+    "vulnerabilities/status": (Vulnerability, "status"),
+    "vulnerabilities/severity": (Vulnerability, "severity"),
+    "risk-assessments/status": (RiskAssessment, "status"),
+    "risk-scenarios/treatment": (RiskScenario, "treatment"),
+    "risk-scenarios/strength_of_knowledge": (RiskScenario, "strength_of_knowledge"),
     "reference-controls/category": (ReferenceControl, "category"),
     "reference-controls/csf_function": (ReferenceControl, "csf_function"),
     "requirement-nodes/importance": (RequirementNode, "importance"),
@@ -233,6 +244,9 @@ STATIC_CHOICES: dict[str, list[tuple[str, str]]] = {
         ("major_project", "Major project"),
         ("fill_in", "Fill-in"),
         ("questionable", "Questionable"),
+    ],
+    "risk-scenarios/qualifications": [
+        (str(v), str(label)) for v, label in RiskScenario.Qualification.choices
     ],
 }
 

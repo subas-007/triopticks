@@ -25,3 +25,18 @@ def next_ref_id(model: type[models.Model], folder: Folder | Any, prefix: str) ->
     ).values_list("ref_id", flat=True)
     highest = max((int(m.group(1)) for r in existing if (m := pattern.match(r))), default=0)
     return f"{prefix}-{highest + 1}"
+
+
+@transaction.atomic
+def create_with_ref(model: type[models.Model], data: dict[str, Any]) -> Any:
+    """Create an object with its ref_id (ADR-0005), then set its many-to-many links."""
+    many_names = {f.name for f in model._meta.many_to_many}
+    many = {k: data.pop(k) for k in list(data) if k in many_names}
+    obj: Any = model(**data)
+    prefix = getattr(model, "REF_ID_PREFIX", None)
+    if prefix and not obj.ref_id:
+        obj.ref_id = next_ref_id(model, obj.folder_id, prefix)
+    obj.save()
+    for name, values in many.items():
+        getattr(obj, name).set(values)
+    return obj

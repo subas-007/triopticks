@@ -176,6 +176,78 @@ def _assignment_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
     }
 
 
+def _asset_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.models import Asset
+
+    folder = world["corp"] if scope == "in" else world["other"]
+    obj = Asset.objects.create(name=f"AS-{scope}", folder=folder, ref_id=f"AST-{scope}")
+    return {
+        "detail": f"/api/assets/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/assets/",
+        "create": {"name": f"New-{scope}", "folder": str(folder.pk)},
+    }
+
+
+def _risk_world(world: dict[str, Any], scope: str) -> Any:
+    from core.models import RiskAssessment
+    from library import services
+    from library.models import RiskMatrix, StoredLibrary
+
+    urn = "urn:demo:risk:library:demo-security-baseline"
+    if not RiskMatrix.objects.exists():
+        services.import_library(StoredLibrary.objects.get(urn=urn))
+    folder = world["corp"] if scope == "in" else world["other"]
+    perimeter = Perimeter.objects.create(name=f"RP-{scope}", folder=folder)
+    return RiskAssessment.objects.create(
+        name=f"RA-{scope}",
+        perimeter=perimeter,
+        folder=folder,
+        risk_matrix=RiskMatrix.objects.get(),
+        ref_id="RA-1",
+    )
+
+
+def _risk_assessment_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    obj = _risk_world(world, scope)
+    return {
+        "detail": f"/api/risk-assessments/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/risk-assessments/",
+        "create": {
+            "name": f"New-{scope}",
+            "perimeter": str(obj.perimeter_id),
+            "risk_matrix": str(obj.risk_matrix_id),
+        },
+    }
+
+
+def _risk_scenario_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.models import RiskScenario
+
+    assessment = _risk_world(world, scope)
+    obj = RiskScenario.objects.create(name=f"S-{scope}", risk_assessment=assessment, folder=assessment.folder)
+    return {
+        "detail": f"/api/risk-scenarios/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/risk-scenarios/",
+        "create": {"name": f"New-{scope}", "risk_assessment": str(assessment.pk)},
+    }
+
+
+def _vulnerability_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.models import Vulnerability
+
+    folder = world["corp"] if scope == "in" else world["other"]
+    obj = Vulnerability.objects.create(name=f"V-{scope}", folder=folder, ref_id=f"VUL-{scope}")
+    return {
+        "detail": f"/api/vulnerabilities/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/vulnerabilities/",
+        "create": {"name": f"New-{scope}", "folder": str(folder.pk)},
+    }
+
+
 CASES = {
     "perimeter": _perimeter_case,
     "usergroup": _group_case,
@@ -185,6 +257,10 @@ CASES = {
     "appliedcontrol": _control_case,
     "evidence": _evidence_case,
     "requirementassignment": _assignment_case,
+    "asset": _asset_case,
+    "riskassessment": _risk_assessment_case,
+    "riskscenario": _risk_scenario_case,
+    "vulnerability": _vulnerability_case,
 }
 
 

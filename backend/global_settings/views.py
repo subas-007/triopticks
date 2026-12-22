@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api import request_payload
+from core.assets import DISPLAY_SCALES
 from global_settings.models import FeatureFlags, GlobalSettings
 from iam import rbac
 
@@ -59,6 +60,10 @@ class GlobalSettingsView(_SingletonView):
             raise ValidationError({"value": ["default_language must be en or fr."]})
         if "currency" in value and (not isinstance(value["currency"], str) or len(value["currency"]) > 5):
             raise ValidationError({"value": ["currency must be a short string."]})
+        if "security_objective_scale" in value and value["security_objective_scale"] not in DISPLAY_SCALES:
+            raise ValidationError(
+                {"value": [f"security_objective_scale must be one of: {', '.join(DISPLAY_SCALES)}."]}
+            )
 
 
 @extend_schema(request=SettingsPayload, responses={200: SettingsPayload})

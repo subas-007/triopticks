@@ -10,6 +10,7 @@ class CoreConfig(AppConfig):
 
         from core.models import (
             AppliedControl,
+            Asset,
             ComplianceAssessment,
             Evidence,
             EvidenceRevision,
@@ -17,6 +18,9 @@ class CoreConfig(AppConfig):
             Perimeter,
             RequirementAssessment,
             RequirementAssignment,
+            RiskAssessment,
+            RiskScenario,
+            Vulnerability,
         )
 
         auditlog.register(Perimeter, m2m_fields={"filtering_labels"})
@@ -27,6 +31,20 @@ class CoreConfig(AppConfig):
         auditlog.register(Evidence, m2m_fields={"owner", "filtering_labels"})
         auditlog.register(EvidenceRevision, exclude_fields=["hash"])
         auditlog.register(RequirementAssignment, m2m_fields={"assignees", "requirement_assessments"})
+        auditlog.register(Asset, m2m_fields={"parent_assets", "owner", "filtering_labels"})
+        auditlog.register(Vulnerability, m2m_fields={"assets", "applied_controls", "filtering_labels"})
+        auditlog.register(RiskAssessment, m2m_fields={"authors", "reviewers", "filtering_labels"})
+        auditlog.register(
+            RiskScenario,
+            m2m_fields={
+                "assets",
+                "threats",
+                "vulnerabilities",
+                "existing_applied_controls",
+                "applied_controls",
+                "owner",
+            },
+        )
 
         from django.db.models.signals import post_delete
 

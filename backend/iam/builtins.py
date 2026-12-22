@@ -118,6 +118,14 @@ MATRIX: dict[str, dict[str, str]] = {
         READER: "V",
     },
     "asset": {ADMINISTRATOR: "VACD", DOMAIN_MANAGER: "VACD", ANALYST: "VACD", APPROVER: "V", READER: "V"},
+    # Not in the §6.2 table; follows Asset, the object it describes (decision, Phase 3).
+    "vulnerability": {
+        ADMINISTRATOR: "VACD",
+        DOMAIN_MANAGER: "VACD",
+        ANALYST: "VACD",
+        APPROVER: "V",
+        READER: "V",
+    },
     "riskassessment": {
         ADMINISTRATOR: "VACD",
         DOMAIN_MANAGER: "VACD",

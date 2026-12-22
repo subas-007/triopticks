@@ -4,10 +4,12 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
+from core.asset_views import AssetViewSet
 from core.assignment_views import RequirementAssignmentViewSet
 from core.compliance_views import ComplianceAssessmentViewSet, RequirementAssessmentViewSet
 from core.control_views import AppliedControlViewSet
 from core.evidence_views import EvidenceRevisionViewSet, EvidenceViewSet
+from core.risk_views import RiskAssessmentViewSet, RiskScenarioViewSet
 from core.views import (
     CHOICE_FIELDS,
     STATIC_CHOICES,
@@ -18,6 +20,7 @@ from core.views import (
     HealthView,
     PerimeterViewSet,
 )
+from core.vulnerability_views import VulnerabilityViewSet
 from global_settings.views import FeatureFlagsView, GlobalSettingsView
 from iam.auth_views import ChangePasswordView, CurrentUserView, FirstRunView, LoginView, LogoutView
 from iam.views import (
@@ -48,6 +51,10 @@ router.register("requirement-assessments", RequirementAssessmentViewSet, basenam
 router.register("requirement-assignments", RequirementAssignmentViewSet, basename="requirement-assignments")
 router.register("applied-controls", AppliedControlViewSet, basename="applied-controls")
 router.register("evidences", EvidenceViewSet, basename="evidences")
+router.register("assets", AssetViewSet, basename="assets")
+router.register("vulnerabilities", VulnerabilityViewSet, basename="vulnerabilities")
+router.register("risk-assessments", RiskAssessmentViewSet, basename="risk-assessments")
+router.register("risk-scenarios", RiskScenarioViewSet, basename="risk-scenarios")
 router.register("evidence-revisions", EvidenceRevisionViewSet, basename="evidence-revisions")
 router.register("users", UserViewSet, basename="users")
 router.register("user-groups", UserGroupViewSet, basename="user-groups")

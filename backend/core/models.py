@@ -362,3 +362,193 @@ class RequirementAssignmentEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.assignment_id} → {self.event_type}"
+
+
+class Asset(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
+    """Something of value: primary (business) or supporting (what it runs on) — Spec §6.7, FR-AST-01…05."""
+
+    REF_ID_PREFIX: ClassVar[str] = "AST"
+
+    class Type(models.TextChoices):
+        PRIMARY = "PR", "Primary"
+        SUPPORTING = "SP", "Supporting"
+
+    class Criticality(models.IntegerChoices):
+        LOW = 1, "Low"
+        MEDIUM = 2, "Medium"
+        HIGH = 3, "High"
+        CRITICAL = 4, "Critical"
+
+    ref_id = models.CharField(max_length=100, blank=True, default="")
+    type = models.CharField(max_length=2, choices=Type.choices, default=Type.PRIMARY)
+    # from_asset = the child, to_asset = its parent (LG-18: no self-link, no cycles, none on primaries).
+    parent_assets = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="child_assets")
+    business_value = models.TextField(blank=True, default="")
+    reference_link = models.URLField(max_length=2048, blank=True, default="")
+    # {"objectives": {"confidentiality": {"value": 0-4, "is_enabled": bool}, …}}; primary assets only.
+    security_objectives = models.JSONField(default=dict, blank=True)
+    # {"objectives": {"rto": {"value": seconds}, "rpo": …, "mtd": …}} (LG-19).
+    disaster_recovery_objectives = models.JSONField(default=dict, blank=True)
+    criticality = models.PositiveSmallIntegerField(choices=Criticality.choices, null=True, blank=True)
+    owner = models.ManyToManyField("iam.User", blank=True, related_name="+")
+    filtering_labels = models.ManyToManyField("core.FilteringLabel", blank=True, related_name="+")
+
+    class Meta:
+        ordering: ClassVar = ["ref_id"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("folder", Lower("name"), name="core_asset_unique_name_ci")
+        ]
+
+
+class Vulnerability(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
+    """A weakness affecting assets (Spec §6.7, FR-RSK-07)."""
+
+    REF_ID_PREFIX: ClassVar[str] = "VUL"
+
+    class Status(models.TextChoices):
+        UNDEFINED = "--", "Undefined"
+        POTENTIAL = "potential", "Potential"
+        EXPLOITABLE = "exploitable", "Exploitable"
+        MITIGATED = "mitigated", "Mitigated"
+        FIXED = "fixed", "Fixed"
+        NOT_EXPLOITABLE = "not_exploitable", "Not exploitable"
+        UNAFFECTED = "unaffected", "Unaffected"
+
+    class Severity(models.IntegerChoices):
+        UNDEFINED = -1, "Undefined"
+        LOW = 0, "Low"
+        MEDIUM = 1, "Medium"
+        HIGH = 2, "High"
+        CRITICAL = 3, "Critical"
+        INFO = 4, "Info"
+
+    ref_id = models.CharField(max_length=100, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.UNDEFINED)
+    severity = models.SmallIntegerField(choices=Severity.choices, default=Severity.UNDEFINED)
+    # [{"ref_id": "CVE-2026-0001", "reference_link": "https://…", "is_cve": true, "is_kev": false}]
+    references = models.JSONField(default=list, blank=True)
+    assets = models.ManyToManyField(Asset, blank=True, related_name="vulnerabilities")
+    applied_controls = models.ManyToManyField(AppliedControl, blank=True, related_name="vulnerabilities")
+    filtering_labels = models.ManyToManyField("core.FilteringLabel", blank=True, related_name="+")
+
+    class Meta:
+        verbose_name_plural = "vulnerabilities"
+        ordering: ClassVar = ["ref_id"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("folder", Lower("name"), name="core_vulnerability_unique_name_ci")
+        ]
+
+
+class RiskAssessment(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
+    """Risk analysis of one perimeter on one risk matrix (Spec §6.7, FR-RSK-01)."""
+
+    REF_ID_PREFIX: ClassVar[str] = "RA"
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", "Planned"
+        IN_PROGRESS = "in_progress", "In progress"
+        IN_REVIEW = "in_review", "In review"
+        DONE = "done", "Done"
+        DEPRECATED = "deprecated", "Deprecated"
+
+    ref_id = models.CharField(max_length=100, blank=True, default="")
+    perimeter = models.ForeignKey(Perimeter, on_delete=models.PROTECT, related_name="risk_assessments")
+    # Immutable after create; PROTECT blocks unloading a library whose matrix is in use.
+    risk_matrix = models.ForeignKey(
+        "library.RiskMatrix", on_delete=models.PROTECT, related_name="risk_assessments"
+    )
+    version = models.CharField(max_length=100, default="1.0")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLANNED)
+    eta = models.DateField(null=True, blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    authors = models.ManyToManyField("iam.User", blank=True, related_name="+")
+    reviewers = models.ManyToManyField("iam.User", blank=True, related_name="+")
+    observation = models.TextField(blank=True, default="")
+    is_locked = models.BooleanField(default=False)
+    # Index into the matrix's risk levels: scenarios above it count as high (LG-21).
+    risk_tolerance = models.SmallIntegerField(null=True, blank=True)
+    filtering_labels = models.ManyToManyField("core.FilteringLabel", blank=True, related_name="+")
+
+    class Meta:
+        ordering: ClassVar = ["-created_at"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("perimeter", "name", "version", name="core_riskassessment_unique")
+        ]
+
+
+class RiskScenario(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
+    """One risk: what could happen to which assets, and its levels before and after controls."""
+
+    IAM_SCOPE_FIELD: ClassVar[str] = "risk_assessment"
+    REF_ID_PREFIX: ClassVar[str] = "R"
+    NOT_RATED: ClassVar[int] = -1
+
+    class Treatment(models.TextChoices):
+        OPEN = "open", "Open"
+        MITIGATE = "mitigate", "Mitigate"
+        ACCEPT = "accept", "Accept"
+        AVOID = "avoid", "Avoid"
+        TRANSFER = "transfer", "Transfer"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Knowledge(models.IntegerChoices):
+        UNDEFINED = -1, "Undefined"
+        LOW = 0, "Low"
+        MEDIUM = 1, "Medium"
+        HIGH = 2, "High"
+
+    class Qualification(models.TextChoices):
+        CONFIDENTIALITY = "confidentiality", "Confidentiality"
+        INTEGRITY = "integrity", "Integrity"
+        AVAILABILITY = "availability", "Availability"
+        PROOF = "proof", "Proof"
+        AUTHENTICITY = "authenticity", "Authenticity"
+        PRIVACY = "privacy", "Privacy"
+        SAFETY = "safety", "Safety"
+        REPUTATION = "reputation", "Reputation"
+        OPERATIONAL = "operational", "Operational"
+        LEGAL = "legal", "Legal"
+        FINANCIAL = "financial", "Financial"
+
+    risk_assessment = models.ForeignKey(
+        RiskAssessment, on_delete=models.CASCADE, related_name="risk_scenarios"
+    )
+    ref_id = models.CharField(max_length=100, blank=True, default="")
+    assets = models.ManyToManyField(Asset, blank=True, related_name="risk_scenarios")
+    threats = models.ManyToManyField("library.Threat", blank=True, related_name="risk_scenarios")
+    vulnerabilities = models.ManyToManyField(Vulnerability, blank=True, related_name="risk_scenarios")
+    existing_applied_controls = models.ManyToManyField(
+        AppliedControl, blank=True, related_name="risk_scenarios_existing"
+    )
+    applied_controls = models.ManyToManyField(AppliedControl, blank=True, related_name="risk_scenarios")
+    inherent_proba = models.SmallIntegerField(default=NOT_RATED)
+    inherent_impact = models.SmallIntegerField(default=NOT_RATED)
+    current_proba = models.SmallIntegerField(default=NOT_RATED)
+    current_impact = models.SmallIntegerField(default=NOT_RATED)
+    residual_proba = models.SmallIntegerField(default=NOT_RATED)
+    residual_impact = models.SmallIntegerField(default=NOT_RATED)
+    # LG-20: computed in save() and in every bulk path (core.risk.recompute); never written by clients.
+    inherent_level = models.SmallIntegerField(default=NOT_RATED, editable=False)
+    current_level = models.SmallIntegerField(default=NOT_RATED, editable=False)
+    residual_level = models.SmallIntegerField(default=NOT_RATED, editable=False)
+    treatment = models.CharField(max_length=20, choices=Treatment.choices, default=Treatment.OPEN)
+    strength_of_knowledge = models.SmallIntegerField(choices=Knowledge.choices, default=Knowledge.UNDEFINED)
+    justification = models.TextField(blank=True, default="")
+    owner = models.ManyToManyField("iam.User", blank=True, related_name="+")
+    target_treatment_date = models.DateField(null=True, blank=True)
+    qualifications = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering: ClassVar = ["created_at"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("risk_assessment", Lower("name"), name="core_riskscenario_unique_name_ci")
+        ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        from core.risk import apply_levels
+
+        apply_levels(self, self.risk_assessment.risk_matrix.json_definition)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            kwargs["update_fields"] = {*update_fields, "inherent_level", "current_level", "residual_level"}
+        super().save(*args, **kwargs)
