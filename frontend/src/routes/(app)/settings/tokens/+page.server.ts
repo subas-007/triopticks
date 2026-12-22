@@ -1,7 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
-import { getJson } from '#lib/server/crud.ts';
 import type { ApiErrors, Page } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -14,11 +13,13 @@ interface Token {
 }
 
 export const load: PageServerLoad = async (event) => {
-	const body = await getJson<Page<Token> | Token[]>(event, '/iam/auth-tokens/?limit=200');
+	const res = await api(event, '/iam/auth-tokens/?limit=200');
+	const body = res.ok ? await readJson<Page<Token> | Token[]>(res) : null;
 	return {
 		title: m.tokens_title(),
 		crumbs: [{ label: m.settings_title(), href: '/settings' }, { label: m.tokens_title() }],
-		tokens: Array.isArray(body) ? body : body.results
+		tokens: Array.isArray(body) ? body : (body?.results ?? []),
+		loadError: res.ok ? null : m.load_failed()
 	};
 };
 
@@ -47,8 +48,9 @@ export const actions: Actions = {
 	revoke: async (event) => {
 		const data = await event.request.formData();
 		const id = String(data.get('id') ?? '');
-		if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(400, { error: m.non_field_error() });
+		if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(400, { deleteError: m.non_field_error() });
 		const res = await api(event, `/iam/auth-tokens/${id}/`, { method: 'DELETE' });
-		return res.ok ? { revoked: true } : fail(res.status, { error: m.error_403_body() });
+		// The shared confirm dialog reads deleteError and shows it beside the list it came from.
+		return res.ok ? { revoked: true } : fail(res.status, { deleteError: m.error_403_body() });
 	}
 };

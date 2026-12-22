@@ -101,7 +101,7 @@ describe('fe-api proxy', () => {
 					headers: { 'content-type': 'application/json', 'set-cookie': 'x=1' }
 				})
 		);
-		const handler = (proxy as Record<string, (e: unknown) => Promise<Response>>)[method]!;
+		const handler = (proxy as unknown as Record<string, (e: unknown) => Promise<Response>>)[method]!;
 		const run = handler({
 			request: new Request(url, {
 				method,

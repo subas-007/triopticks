@@ -36,7 +36,7 @@
 
 	<Dialog.Root bind:open={drawerOpen}>
 		<Dialog.Portal>
-			<Dialog.Overlay class="fixed inset-0 z-40 bg-text/40 lg:hidden" />
+			<Dialog.Overlay class="fixed inset-0 z-40 bg-scrim lg:hidden" />
 			<Dialog.Content
 				class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] border-r border-border shadow-xl lg:hidden"
 			>
@@ -58,6 +58,7 @@
 			user={data.user}
 			theme={data.theme}
 			domains={data.domains}
+			folder={data.folder}
 			onmenu={() => (drawerOpen = true)}
 		/>
 		<main id="content" tabindex="-1" class="flex-1 p-4 outline-none lg:p-6">

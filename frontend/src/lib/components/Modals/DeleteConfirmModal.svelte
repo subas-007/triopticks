@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { toast } from 'svelte-sonner';
 	import { m } from '#lib/paraglide/messages.js';
+	import { modelLabel } from '#lib/utils/modelNames.ts';
 	import ErrorBanner from '../ErrorBanner.svelte';
 	import ModalFrame from './ModalFrame.svelte';
 
@@ -14,6 +15,7 @@
 		name,
 		confirmByName = false,
 		action = '?/delete',
+		withCascade = true,
 		ondeleted
 	}: {
 		open?: boolean;
@@ -22,6 +24,8 @@
 		name: string;
 		confirmByName?: boolean;
 		action?: string;
+		/** false for objects with nothing beneath them (e.g. an access token). */
+		withCascade?: boolean;
 		ondeleted?: () => void;
 	} = $props();
 
@@ -35,6 +39,10 @@
 		cascade = null;
 		failure = null;
 		typed = '';
+		if (!withCascade) {
+			cascade = {};
+			return;
+		}
 		const target = `/fe-api/${endpoint}/${id}/cascade-info/`;
 		fetch(target, { headers: { Accept: 'application/json' } })
 			.then(async (res) => {
@@ -44,8 +52,20 @@
 			.catch(() => (failure = m.server_unreachable()));
 	});
 
-	const others = $derived(cascade ? Object.entries(cascade).filter(([, n]) => n > 0) : []);
-	const canDelete = $derived(!busy && failure === null && (!confirmByName || typed === name));
+	const others = $derived(
+		cascade
+			? Object.entries(cascade)
+					.filter(([, n]) => n > 0)
+					.flatMap(([model, n]) => {
+						const label = modelLabel(model);
+						return label ? [[label, n] as const] : [];
+					})
+			: []
+	);
+	// The cascade is shown before Delete can be pressed (FR-IAM-03).
+	const canDelete = $derived(
+		!busy && cascade !== null && failure === null && (!confirmByName || typed === name)
+	);
 </script>
 
 <ModalFrame bind:open title={m.delete_title({ name })} description={m.delete_body()}>

@@ -44,6 +44,8 @@ services:
     environment:
       PUBLIC_BACKEND_API_URL: http://backend:8000/api
       PORT: "3000"
+      # adapter-node derives url.origin from ORIGIN: the BFF Origin check (LG-22) compares against it.
+      ORIGIN: ${APP_URL:-https://localhost:8443}
     depends_on:
       backend: { condition: service_healthy }
     networks: [internal]

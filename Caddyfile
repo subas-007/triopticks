@@ -3,7 +3,7 @@
 	admin off
 }
 
-{$CADDY_SITE::8443} {
+{$CADDY_SITE:localhost:8443} {
 	tls internal
 	encode zstd gzip
 

@@ -211,5 +211,13 @@
 	"flag_vulnerabilities": "Vulnerabilities",
 	"flag_evidence": "Evidence",
 	"token_days_range": "Choose between 1 and 365 days.",
-	"token_revoked": "Token revoked."
+	"token_revoked": "Token revoked.",
+	"theme_choose": "Theme: {theme}",
+	"members_empty_can_add": "Add people below to give them this group's access.",
+	"token_secret": "New token value",
+	"search_failed": "Search failed. Try again.",
+	"audit_create": "Created",
+	"audit_update": "Updated",
+	"audit_delete": "Deleted",
+	"audit_access": "Viewed"
 }

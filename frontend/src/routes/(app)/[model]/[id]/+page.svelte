@@ -4,6 +4,7 @@
 	import { toast } from 'svelte-sonner';
 	import { m } from '#lib/paraglide/messages.js';
 	import DetailView from '#lib/components/DetailView.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import AutocompleteSelect from '#lib/components/fields/AutocompleteSelect.svelte';
 	import { getModel, labelOf } from '#lib/utils/crud.ts';
@@ -50,47 +51,50 @@
 					{m.members()}
 				</h2>
 				{#if members.length}
-					<table class="w-full text-left text-sm">
-						<thead class="border-b border-border bg-page text-text-muted">
-							<tr>
-								<th scope="col" class="h-10 px-4 font-medium">{m.f_user()}</th>
-								<th scope="col" class="h-10 px-4 text-right font-medium">
-									<span class="sr-only">{m.actions()}</span>
-								</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each members as member (member.id)}
-								<tr class="border-b border-border last:border-0">
-									<td class="h-11 px-4 text-text">
-										<a class="link" href="/users/{member.id}">{member.str}</a>
-									</td>
-									<td class="h-11 px-4 text-right">
-										{#if data.obj.permissions?.change}
-											<form
-												method="POST"
-												action="?/members"
-												{@attach fromAction(enhance, () => done(m.updated()))}
-											>
-												<input type="hidden" name="remove" value={member.id} />
-												<button
-													type="submit"
-													class="btn-ghost h-8 text-danger hover:text-danger"
-													aria-label="{m.remove()} {member.str}"
-												>
-													{m.remove()}
-												</button>
-											</form>
-										{/if}
-									</td>
+					<div class="overflow-x-auto">
+						<table class="w-full text-left text-sm">
+							<thead class="border-b border-border bg-page text-text-muted">
+								<tr>
+									<th scope="col" class="h-10 px-4 font-medium">{m.f_user()}</th>
+									<th scope="col" class="h-10 px-4 text-right font-medium">
+										<span class="sr-only">{m.actions()}</span>
+									</th>
 								</tr>
-							{/each}
-						</tbody>
-					</table>
+							</thead>
+							<tbody>
+								{#each members as member (member.id)}
+									<tr class="border-b border-border last:border-0">
+										<td class="h-11 px-4 text-text">
+											<a class="link" href="/users/{member.id}">{member.str}</a>
+										</td>
+										<td class="h-11 px-4 text-right">
+											{#if data.obj.permissions?.change}
+												<form
+													method="POST"
+													action="?/members"
+													{@attach fromAction(enhance, () => done(m.updated()))}
+												>
+													<input type="hidden" name="remove" value={member.id} />
+													<button
+														type="submit"
+														class="btn-ghost h-8 text-danger-text hover:text-danger-text"
+														aria-label="{m.remove()} {member.str}"
+													>
+														{m.remove()}
+													</button>
+												</form>
+											{/if}
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
 				{:else}
-					<p class="px-4 py-6 text-sm text-text-muted">
-						{m.empty_title({ name: m.members().toLowerCase() })}
-					</p>
+					<EmptyState
+						title={m.empty_title({ name: m.members().toLowerCase() })}
+						body={data.obj.permissions?.change ? m.members_empty_can_add() : m.empty_cannot_add()}
+					/>
 				{/if}
 				{#if data.obj.permissions?.change}
 					<form

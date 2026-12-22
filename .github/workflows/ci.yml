@@ -117,13 +117,25 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: compile messages
+        run: pnpm run i18n
       - name: lint
         run: pnpm run lint
       - name: type-check
         run: pnpm run check
       - name: unit tests
         run: pnpm run test:unit -- --run
+      - name: build
+        run: pnpm run build
       - name: dependency audit
         run: pnpm audit --audit-level high
 
-  # S1 (WBS 1.2) adds: build images -> E2E (compose + seeded demo) -> a11y (axe, light + dark).
+  images:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: build images
+        run: docker build -t triopticks-backend backend && docker build -t triopticks-frontend frontend
+
+  # Next (Phase 2, with the seeded demo): E2E on compose -> a11y (axe, light + dark) in CI.

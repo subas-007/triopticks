@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { fromAction } from 'svelte/attachments';
 	import { enhance } from '$app/forms';
-	import { toast } from 'svelte-sonner';
 	import { m } from '#lib/paraglide/messages.js';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
+	import DeleteConfirmModal from '#lib/components/Modals/DeleteConfirmModal.svelte';
 	import NumberField from '#lib/components/fields/NumberField.svelte';
 	import TextField from '#lib/components/fields/TextField.svelte';
 	import { formatDate } from '#lib/utils/format.ts';
@@ -12,6 +14,8 @@
 	let { data, form } = $props();
 	let creating = $state(false);
 	let copied = $state(false);
+	let revoking = $state<{ id: string; name: string } | null>(null);
+	let revokeOpen = $state(false);
 	const errors = $derived(
 		(form && 'errors' in form ? form.errors : {}) as Record<string, string[] | undefined>
 	);
@@ -28,7 +32,7 @@
 			<h2 class="text-base font-semibold text-text">{form.secretName}</h2>
 			<p class="mt-1 text-sm text-text-muted">{m.token_created()}</p>
 			<div class="mt-3 flex gap-2">
-				<input class="input font-mono" readonly value={form.secret} aria-label={m.tokens_title()} />
+				<input class="input font-mono" readonly value={form.secret} aria-label={m.token_secret()} />
 				<button type="button" class="btn-secondary" onclick={() => copy(String(form.secret))}>
 					{copied ? m.copied() : m.copy()}
 				</button>
@@ -53,7 +57,7 @@
 			})}
 		>
 			{#if form && 'error' in form && form.error}<div class="sm:col-span-3">
-					<ErrorBanner messages={form.error} />
+					<ErrorBanner messages={String(form.error)} />
 				</div>{/if}
 			<TextField
 				name="name"
@@ -82,7 +86,11 @@
 		<h2 id="token-list" class="border-b border-border px-4 py-3 text-base font-semibold text-text">
 			{m.tokens_title()}
 		</h2>
-		{#if data.tokens.length === 0}
+		{#if data.loadError}
+			<div class="p-4">
+				<ErrorBanner messages={data.loadError} onretry={() => goto(page.url.href, { refreshAll: true })} />
+			</div>
+		{:else if data.tokens.length === 0}
 			<EmptyState title={m.empty_title({ name: m.tokens_title().toLowerCase() })} body={m.tokens_hint()} />
 		{:else}
 			<div class="overflow-x-auto">
@@ -106,23 +114,17 @@
 								<td class="h-11 px-4 text-text">{formatDate(token.expiry)}</td>
 								<td class="h-11 px-4 text-text">{formatDate(token.last_used_at)}</td>
 								<td class="h-11 px-4 text-right">
-									<form
-										method="POST"
-										action="?/revoke"
-										{@attach fromAction(enhance, () => () => async ({ result, update }) => {
-											if (result.type === 'success') toast.success(m.token_revoked());
-											await update();
-										})}
+									<button
+										type="button"
+										class="btn-ghost h-8 text-danger-text hover:text-danger-text"
+										aria-label="{m.token_revoke()} {token.name}"
+										onclick={() => {
+											revoking = { id: token.id, name: token.name };
+											revokeOpen = true;
+										}}
 									>
-										<input type="hidden" name="id" value={token.id} />
-										<button
-											type="submit"
-											class="btn-ghost h-8 text-danger hover:text-danger"
-											aria-label="{m.token_revoke()} {token.name}"
-										>
-											{m.token_revoke()}
-										</button>
-									</form>
+										{m.token_revoke()}
+									</button>
 								</td>
 							</tr>
 						{/each}
@@ -132,3 +134,14 @@
 		{/if}
 	</section>
 </div>
+
+{#if revoking}
+	<DeleteConfirmModal
+		bind:open={revokeOpen}
+		endpoint="iam/auth-tokens"
+		id={revoking.id}
+		name={revoking.name}
+		action="?/revoke"
+		withCascade={false}
+	/>
+{/if}

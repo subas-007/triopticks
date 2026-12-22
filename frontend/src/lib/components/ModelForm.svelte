@@ -2,6 +2,7 @@
 	import { fromAction } from 'svelte/attachments';
 	import { superForm, type SuperValidated } from 'sveltekit-superforms';
 	import { zodClient as zod4Client } from 'sveltekit-superforms/adapters/zod4';
+	import { toast } from 'svelte-sonner';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formFields, getModel, labelOf, type FieldDef, type UrlModel } from '#lib/utils/crud.ts';
 	import { schemaFor } from '#lib/utils/schema.ts';
@@ -50,6 +51,10 @@
 		dataType: 'form',
 		resetForm: mode === 'create',
 		invalidateAll: true,
+		// An edit saves and redirects to the detail page: say so there, as a create does.
+		onResult({ result }) {
+			if (result.type === 'redirect' && mode === 'edit') toast.success(m.updated());
+		},
 		onUpdated({ form: f }) {
 			const msg = f.message as Msg | undefined;
 			if (f.valid && msg?.type === 'success') onsaved?.(msg);

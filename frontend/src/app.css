@@ -25,9 +25,14 @@
 	--color-page: #f8fafc;
 	--color-surface: #ffffff;
 
+	/* the dimming behind a dialog or drawer */
+	--color-scrim: rgb(15 23 42 / 0.5);
+
 	--color-danger: #b91c1c;
 	--color-danger-hover: #991b1b;
 	--color-on-danger: #ffffff;
+	/* red text on page / surface (field errors, destructive links) */
+	--color-danger-text: #b91c1c;
 
 	/* status / risk pairs: background + text, same in both schemes */
 	--color-low-bg: #dcfce7;
@@ -56,6 +61,8 @@
 	--color-border: #1f2937;
 	--color-page: #0b1220;
 	--color-surface: #111827;
+	--color-scrim: rgb(0 0 0 / 0.6);
+	--color-danger-text: #fca5a5;
 	color-scheme: dark;
 }
 
@@ -71,6 +78,8 @@
 		--color-border: #1f2937;
 		--color-page: #0b1220;
 		--color-surface: #111827;
+		--color-scrim: rgb(0 0 0 / 0.6);
+		--color-danger-text: #fca5a5;
 		color-scheme: dark;
 	}
 }
@@ -119,7 +128,7 @@
 }
 
 @utility field-error {
-	@apply mt-1 text-sm text-danger dark:text-critical-bg;
+	@apply mt-1 text-sm text-danger-text;
 }
 
 @utility hint {
@@ -135,5 +144,5 @@
 }
 
 @utility menu-item {
-	@apply flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text outline-none select-none data-highlighted:bg-page;
+	@apply flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text outline-none select-none data-highlighted:bg-primary-subtle data-highlighted:text-primary-hover;
 }

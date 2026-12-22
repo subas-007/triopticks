@@ -1,24 +1,24 @@
 <script lang="ts">
 	import { fromAction } from 'svelte/attachments';
 	import { superForm } from 'sveltekit-superforms';
+	import { zodClient as zod4Client } from 'sveltekit-superforms/adapters/zod4';
 	import { toast } from 'svelte-sonner';
 	import { m } from '#lib/paraglide/messages.js';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import Select from '#lib/components/fields/Select.svelte';
 	import TextField from '#lib/components/fields/TextField.svelte';
+	import { LANGUAGES } from '#lib/utils/languages.ts';
+	import { generalSchema } from './schema.ts';
 
 	let { data } = $props();
 	// svelte-ignore state_referenced_locally
 	const { form, errors, message, enhance, submitting } = superForm(data.form, {
+		validators: zod4Client(generalSchema),
 		resetForm: false,
 		onUpdated({ form: f }) {
 			if (f.message?.type === 'success') toast.success(f.message.text);
 		}
 	});
-	const languages = [
-		{ value: 'en', label: 'English' },
-		{ value: 'fr', label: 'Français' }
-	];
 </script>
 
 <section class="card max-w-2xl p-6">
@@ -37,7 +37,7 @@
 				name="default_language"
 				label={m.settings_default_language()}
 				required
-				options={languages}
+				options={LANGUAGES}
 				bind:value={$form.default_language}
 				errors={$errors.default_language}
 			/>

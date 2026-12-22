@@ -3,7 +3,7 @@
 	import type { NavGroup, NavItem } from '#lib/utils/navData.ts';
 	import SideBarItem from './SideBarItem.svelte';
 
-	/** docs/12 order: groups top to bottom, Administration pinned to the bottom, then the footer. */
+	/** Group names are labels, not headings: the page h1 stays the first heading. docs/12 order: groups top to bottom, Administration pinned to the bottom, then the footer. */
 	let {
 		groups,
 		footer,
@@ -26,12 +26,12 @@
 	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4">
 		{#each top as group (group.id)}
 			<section aria-labelledby="{idPrefix}-{group.id}" class="mb-4">
-				<h2
+				<span
 					id="{idPrefix}-{group.id}"
-					class="mb-1 px-3 text-xs font-semibold tracking-wide text-text-muted uppercase"
+					class="mb-1 block px-3 text-xs font-semibold tracking-wide text-text-muted uppercase"
 				>
 					{group.label()}
-				</h2>
+				</span>
 				<ul class="flex flex-col gap-1">
 					{#each group.items as item (item.href + item.label())}
 						<SideBarItem {item} {pathname} />
@@ -42,12 +42,12 @@
 
 		{#each pinned as group (group.id)}
 			<section aria-labelledby="{idPrefix}-{group.id}" class="mt-auto pt-4">
-				<h2
+				<span
 					id="{idPrefix}-{group.id}"
-					class="mb-1 px-3 text-xs font-semibold tracking-wide text-text-muted uppercase"
+					class="mb-1 block px-3 text-xs font-semibold tracking-wide text-text-muted uppercase"
 				>
 					{group.label()}
-				</h2>
+				</span>
 				<ul class="flex flex-col gap-1">
 					{#each group.items as item (item.href + item.label())}
 						<SideBarItem {item} {pathname} />

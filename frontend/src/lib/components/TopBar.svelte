@@ -3,7 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale, setLocale, locales } from '#lib/paraglide/runtime.js';
+	import { getLocale, setLocale } from '#lib/paraglide/runtime.js';
+	import { LANGUAGES } from '#lib/utils/languages.ts';
 	import type { Crumb, CurrentUser, Lang, Ref, Theme } from '#lib/types.ts';
 	import Breadcrumbs from './Breadcrumbs.svelte';
 
@@ -13,6 +14,7 @@
 		user,
 		theme,
 		domains,
+		folder: savedFolder = '',
 		onmenu
 	}: {
 		title: string;
@@ -20,19 +22,20 @@
 		user: CurrentUser;
 		theme: Theme;
 		domains: Ref[];
+		/** The domain last chosen (cookie), used when the URL names none. */
+		folder?: string;
 		onmenu: () => void;
 	} = $props();
 
 	let chosen = $state<Theme | null>(null);
 	const activeTheme = $derived(chosen ?? theme);
 	let logoutForm: HTMLFormElement | undefined = $state();
-	const folder = $derived(page.url.searchParams.get('folder') ?? '');
+	const folder = $derived(page.url.searchParams.get('folder') ?? savedFolder);
 	const themeOptions = $derived<[Theme, string][]>([
 		['light', m.theme_light()],
 		['dark', m.theme_dark()],
 		['system', m.theme_system()]
 	]);
-	const LANG_NAMES: Record<string, string> = { en: 'English', fr: 'Français' };
 
 	async function savePreference(prefs: Partial<{ theme: Theme; lang: Lang }>) {
 		await fetch('/fe-api/iam/current-user/', {
@@ -58,6 +61,10 @@
 
 	function chooseDomain(event: Event) {
 		const value = (event.currentTarget as HTMLSelectElement).value;
+		// Remembered for the next visit (§11.1); an empty value clears it.
+		document.cookie = value
+			? `folder=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`
+			: 'folder=; path=/; max-age=0; samesite=lax';
 		const url = new URL(page.url.href);
 		if (value) url.searchParams.set('folder', value);
 		else url.searchParams.delete('folder');
@@ -79,9 +86,9 @@
 	</div>
 
 	{#if domains.length > 1}
-		<label class="hidden items-center gap-2 text-sm text-text-muted md:flex">
-			{m.domain_switcher()}
-			<select class="input h-8 w-44" value={folder} onchange={chooseDomain}>
+		<label class="flex items-center gap-2 text-sm text-text-muted">
+			<span class="sr-only md:not-sr-only">{m.domain_switcher()}</span>
+			<select class="input h-8 w-32 md:w-44" value={folder} onchange={chooseDomain}>
 				<option value="">{m.all_domains()}</option>
 				{#each domains as d (d.id)}
 					<option value={d.id}>{d.str}</option>
@@ -89,6 +96,48 @@
 			</select>
 		</label>
 	{/if}
+
+	<!-- Theme: its own control in the top bar (§11.1). -->
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger
+			class="btn-ghost h-9"
+			aria-label={m.theme_choose({ theme: themeOptions.find(([v]) => v === activeTheme)?.[1] ?? '' })}
+		>
+			<svg aria-hidden="true" viewBox="0 0 24 24" class="size-5 fill-none stroke-current stroke-2">
+				{#if activeTheme === 'dark'}
+					<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+				{:else if activeTheme === 'light'}
+					<circle cx="12" cy="12" r="4" />
+					<path
+						d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+					/>
+				{:else}
+					<rect x="3" y="4" width="18" height="12" rx="2" />
+					<path d="M8 20h8M12 16v4" />
+				{/if}
+			</svg>
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Portal>
+			<DropdownMenu.Content
+				align="end"
+				sideOffset={4}
+				class="z-50 w-44 rounded-lg border border-border bg-surface p-1 text-sm text-text shadow-lg"
+			>
+				<DropdownMenu.RadioGroup value={activeTheme} onValueChange={chooseTheme}>
+					<DropdownMenu.GroupHeading class="px-3 py-1 text-xs font-semibold text-text-muted">
+						{m.theme()}
+					</DropdownMenu.GroupHeading>
+					{#each themeOptions as [value, label] (value)}
+						<DropdownMenu.RadioItem class="menu-item" {value}>
+							{#snippet children({ checked })}
+								<span class="w-4" aria-hidden="true">{checked ? '✓' : ''}</span>{label}
+							{/snippet}
+						</DropdownMenu.RadioItem>
+					{/each}
+				</DropdownMenu.RadioGroup>
+			</DropdownMenu.Content>
+		</DropdownMenu.Portal>
+	</DropdownMenu.Root>
 
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger class="btn-ghost h-9 gap-2" aria-label={m.user_menu()}>
@@ -114,7 +163,7 @@
 				</div>
 				<DropdownMenu.Separator class="my-1 h-px bg-border" />
 				<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings/preferences')}>
-					{m.preferences()}
+					{m.profile()}
 				</DropdownMenu.Item>
 				<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings/password')}>
 					{m.change_password()}
@@ -123,27 +172,14 @@
 					{m.access_tokens()}
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator class="my-1 h-px bg-border" />
-				<DropdownMenu.RadioGroup value={activeTheme} onValueChange={chooseTheme}>
-					<DropdownMenu.GroupHeading class="px-3 py-1 text-xs font-semibold text-text-muted">
-						{m.theme()}
-					</DropdownMenu.GroupHeading>
-					{#each themeOptions as [value, label] (value)}
-						<DropdownMenu.RadioItem class="menu-item" {value}>
-							{#snippet children({ checked })}
-								<span class="w-4" aria-hidden="true">{checked ? '✓' : ''}</span>{label}
-							{/snippet}
-						</DropdownMenu.RadioItem>
-					{/each}
-				</DropdownMenu.RadioGroup>
-				<DropdownMenu.Separator class="my-1 h-px bg-border" />
 				<DropdownMenu.RadioGroup value={getLocale()} onValueChange={chooseLang}>
 					<DropdownMenu.GroupHeading class="px-3 py-1 text-xs font-semibold text-text-muted">
 						{m.language()}
 					</DropdownMenu.GroupHeading>
-					{#each locales as value (value)}
-						<DropdownMenu.RadioItem class="menu-item" {value}>
+					{#each LANGUAGES as lang (lang.value)}
+						<DropdownMenu.RadioItem class="menu-item" value={lang.value}>
 							{#snippet children({ checked })}
-								<span class="w-4" aria-hidden="true">{checked ? '✓' : ''}</span>{LANG_NAMES[value] ?? value}
+								<span class="w-4" aria-hidden="true">{checked ? '✓' : ''}</span>{lang.label}
 							{/snippet}
 						</DropdownMenu.RadioItem>
 					{/each}

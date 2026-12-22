@@ -11,12 +11,12 @@
 <svelte:head><title>{m.first_run_title()} · {m.product_name()}</title></svelte:head>
 
 {#if !data.available}
-	<h1 class="text-xl font-semibold text-text">{m.first_run_title()}</h1>
+	<h2 class="text-xl font-semibold text-text">{m.first_run_title()}</h2>
 	<p class="mt-2 text-sm text-text-muted">{m.first_run_unavailable()}</p>
 	<a class="btn-primary mt-6 w-full" href="/login">{m.sign_in()}</a>
 {:else}
 	<p class="text-sm font-medium text-text-muted">{m.first_run_step({ current: data.step, total: 3 })}</p>
-	<h1 class="mt-1 text-xl font-semibold text-text">{titles[data.step - 1]}</h1>
+	<h2 class="mt-1 text-xl font-semibold text-text">{titles[data.step - 1]}</h2>
 	<p class="mt-1 mb-6 text-sm text-text-muted">{hints[data.step - 1]}</p>
 
 	{#if data.step === 1 && data.admin}

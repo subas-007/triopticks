@@ -32,7 +32,7 @@ export const load: PageServerLoad = async (event) => {
 		if (value) query.set(filter.field, value);
 	}
 	// The domain switcher narrows every list that has a domain (§11.1).
-	const folder = event.url.searchParams.get('folder');
+	const folder = event.url.searchParams.get('folder') ?? event.cookies.get('folder');
 	if (folder && def.filters.some((f) => f.field === 'folder')) query.set('folder', folder);
 
 	const [res, choices, filterOptions] = await Promise.all([

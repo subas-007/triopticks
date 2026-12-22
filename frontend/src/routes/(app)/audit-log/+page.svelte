@@ -1,12 +1,17 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import { formatDate } from '#lib/utils/format.ts';
+	import { auditAction, modelLabel } from '#lib/utils/modelNames.ts';
 
 	let { data } = $props();
 	const LIMIT = 50;
-	const from = $derived(data.page.count ? data.offset + 1 : 0);
-	const to = $derived(Math.min(data.offset + data.page.results.length, data.page.count));
+	const count = $derived(data.page?.count ?? 0);
+	const from = $derived(count ? data.offset + 1 : 0);
+	const to = $derived(Math.min(data.offset + (data.page?.results.length ?? 0), count));
 
 	function changesText(changes: unknown): string {
 		let parsed = changes;
@@ -20,11 +25,20 @@
 		if (!parsed || typeof parsed !== 'object') return m.none();
 		return Object.keys(parsed).join(', ') || m.none();
 	}
-	const href = (offset: number) => `?offset=${Math.max(0, offset)}`;
+
+	function goOffset(offset: number) {
+		const url = new URL(page.url.href);
+		url.searchParams.set('offset', String(Math.max(0, offset)));
+		void goto(url, { reset: false });
+	}
 </script>
 
 <section aria-label={m.audit_log_title()} class="card">
-	{#if data.page.results.length === 0}
+	{#if data.loadError}
+		<div class="p-4">
+			<ErrorBanner messages={data.loadError} onretry={() => goto(page.url.href, { refreshAll: true })} />
+		</div>
+	{:else if !data.page || data.page.results.length === 0}
 		<EmptyState
 			title={m.empty_title({ name: m.audit_log_title().toLowerCase() })}
 			body={m.empty_cannot_add()}
@@ -46,9 +60,9 @@
 						<tr class="border-b border-border last:border-0">
 							<td class="h-11 px-4 whitespace-nowrap text-text">{formatDate(entry.timestamp)}</td>
 							<td class="h-11 px-4 text-text">{entry.actor?.str ?? m.audit_system()}</td>
-							<td class="h-11 px-4 text-text">{entry.action}</td>
+							<td class="h-11 px-4 text-text">{auditAction(entry.action)}</td>
 							<td class="h-11 px-4 text-text">
-								<span class="text-text-muted">{entry.model}</span> · {entry.object_repr}
+								<span class="text-text-muted">{modelLabel(entry.model) ?? entry.model}</span> · {entry.object_repr}
 							</td>
 							<td class="h-11 px-4 text-text-muted">{changesText(entry.changes)}</td>
 						</tr>
@@ -56,17 +70,24 @@
 				</tbody>
 			</table>
 		</div>
-		<nav
-			aria-label={m.pagination()}
-			class="flex items-center justify-end gap-3 border-t border-border px-4 py-3 text-sm text-text-muted"
-		>
-			<span>{m.page_of({ from, to, count: data.page.count })}</span>
-			{#if data.offset > 0}
-				<a class="btn-secondary h-8" href={href(data.offset - LIMIT)}>{m.previous()}</a>
-			{/if}
-			{#if data.offset + LIMIT < data.page.count}
-				<a class="btn-secondary h-8" href={href(data.offset + LIMIT)}>{m.next()}</a>
-			{/if}
-		</nav>
+		<div class="flex items-center justify-end gap-3 border-t border-border px-4 py-3 text-sm text-text-muted">
+			<span>{m.page_of({ from, to, count })}</span>
+			<button
+				type="button"
+				class="btn-secondary h-8"
+				disabled={data.offset === 0}
+				onclick={() => goOffset(data.offset - LIMIT)}
+			>
+				{m.previous()}
+			</button>
+			<button
+				type="button"
+				class="btn-secondary h-8"
+				disabled={data.offset + LIMIT >= count}
+				onclick={() => goOffset(data.offset + LIMIT)}
+			>
+				{m.next()}
+			</button>
+		</div>
 	{/if}
 </section>

@@ -42,6 +42,7 @@
 	let active = $state(-1);
 	let found = $state<Choice[]>([]);
 	let loading = $state(false);
+	let failed = $state(false);
 	let known = $state<Record<string, string>>({});
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -61,11 +62,13 @@
 		}
 		if (!endpoint) return;
 		loading = true;
+		failed = false;
 		try {
 			const url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}limit=20&search=${encodeURIComponent(q)}`;
 			const res = await fetch(url, { headers: { Accept: 'application/json' } });
 			if (!res.ok) {
 				found = [];
+				failed = true;
 				return;
 			}
 			const body = (await res.json()) as { results?: Record<string, unknown>[] } | Record<string, unknown>[];
@@ -74,6 +77,9 @@
 				toOption ? toOption(r) : { value: String(r.id), label: String(r.name ?? r.id) }
 			);
 			for (const o of found) known[o.value] = o.label;
+		} catch {
+			found = [];
+			failed = true;
 		} finally {
 			loading = false;
 		}
@@ -145,7 +151,7 @@
 						{labelFor(v)}
 						<button
 							type="button"
-							class="cursor-pointer rounded-sm px-1 hover:bg-surface"
+							class="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm hover:bg-surface"
 							aria-label="{m.remove()} {labelFor(v)}"
 							onclick={() => unpick(v)}
 						>
@@ -185,6 +191,8 @@
 				>
 					{#if loading}
 						<li class="px-3 py-2 text-text-muted" role="presentation">{m.loading()}</li>
+					{:else if failed}
+						<li class="px-3 py-2 text-danger-text" role="presentation">{m.search_failed()}</li>
 					{:else if shown.length === 0}
 						<li class="px-3 py-2 text-text-muted" role="presentation">{m.no_results()}</li>
 					{:else}

@@ -10,7 +10,7 @@
 			<path d="M12 3 21 19H3Z" class="fill-accent-teal" />
 			<circle cx="12" cy="14" r="3" class="fill-accent-amber" />
 		</svg>
-		<span class="font-heading text-2xl font-semibold text-text">{m.product_name()}</span>
+		<h1 class="font-heading text-2xl font-semibold text-text">{m.product_name()}</h1>
 	</div>
 	<div class="card w-full max-w-md p-8">
 		{@render children()}

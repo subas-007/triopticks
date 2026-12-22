@@ -17,7 +17,7 @@
 
 <svelte:head><title>{m.login_title()} · {m.product_name()}</title></svelte:head>
 
-<h1 class="text-xl font-semibold text-text">{m.login_title()}</h1>
+<h2 class="text-xl font-semibold text-text">{m.login_title()}</h2>
 <p class="mt-1 mb-6 text-sm text-text-muted">{m.login_subtitle()}</p>
 
 <form method="POST" {@attach fromAction(enhance)} novalidate class="flex flex-col gap-4">

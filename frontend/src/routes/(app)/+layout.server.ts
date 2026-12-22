@@ -13,5 +13,8 @@ export const load: LayoutServerLoad = async (event) => {
 			domains = (page?.results ?? []).map((f) => ({ id: f.id, str: f.name }));
 		}
 	}
-	return { user, domains };
+	// The remembered domain, only while it is still one the user can see.
+	const saved = event.cookies.get('folder') ?? '';
+	const folder = domains.some((d) => d.id === saved) ? saved : '';
+	return { user, domains, folder };
 };

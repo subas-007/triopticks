@@ -133,7 +133,7 @@
 						{f.label()}: {filterLabel(f.field, params.get(f.field) ?? '')}
 						<button
 							type="button"
-							class="cursor-pointer rounded-sm px-1 hover:bg-surface"
+							class="inline-flex size-6 cursor-pointer items-center justify-center rounded-sm hover:bg-surface"
 							aria-label="{m.remove()} {f.label()}"
 							onclick={() => navigate({ [f.field]: null })}
 						>
@@ -247,7 +247,7 @@
 									{#if rowCan(def, row, 'delete', permissions)}
 										<button
 											type="button"
-											class="btn-ghost h-8 text-danger hover:text-danger"
+											class="btn-ghost h-8 text-danger-text hover:text-danger-text"
 											aria-label="{m.action_delete()} {labelOf(def, row)}"
 											onclick={() => {
 												deleting = { id: row.id, name: labelOf(def, row) };

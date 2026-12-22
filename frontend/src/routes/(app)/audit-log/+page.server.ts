@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-import { getJson } from '#lib/server/crud.ts';
+import { api, readJson } from '#lib/server/backend.ts';
 import type { Page, Ref } from '#lib/types.ts';
 import type { PageServerLoad } from './$types';
 
@@ -20,11 +20,12 @@ export const load: PageServerLoad = async (event) => {
 		const value = event.url.searchParams.get(key);
 		if (value) query.set(key, value);
 	}
-	const page = await getJson<Page<AuditEntry>>(event, `/audit-log/?${query}`);
+	const res = await api(event, `/audit-log/?${query}`);
 	return {
 		title: m.audit_log_title(),
 		crumbs: [{ label: m.settings_title(), href: '/settings' }, { label: m.audit_log_title() }],
-		page,
+		page: res.ok ? await readJson<Page<AuditEntry>>(res) : null,
+		loadError: res.ok ? null : res.status === 403 ? m.error_403_body() : m.load_failed(),
 		offset: Number(event.url.searchParams.get('offset') ?? 0) || 0
 	};
 };

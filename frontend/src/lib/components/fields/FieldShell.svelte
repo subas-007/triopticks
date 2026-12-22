@@ -26,7 +26,7 @@
 
 <div>
 	<label class="label" for={id}>
-		{label}{#if required}<span aria-hidden="true" class="text-danger"> *</span>{/if}
+		{label}{#if required}<span aria-hidden="true" class="text-danger-text"> *</span>{/if}
 	</label>
 	{@render children({ describedBy, invalid })}
 	{#if hint}<p id="{id}-hint" class="hint">{hint}</p>{/if}
