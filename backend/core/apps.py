@@ -16,6 +16,7 @@ class CoreConfig(AppConfig):
             FilteringLabel,
             Perimeter,
             RequirementAssessment,
+            RequirementAssignment,
         )
 
         auditlog.register(Perimeter, m2m_fields={"filtering_labels"})
@@ -25,6 +26,7 @@ class CoreConfig(AppConfig):
         auditlog.register(AppliedControl, m2m_fields={"owner", "filtering_labels", "evidences"})
         auditlog.register(Evidence, m2m_fields={"owner", "filtering_labels"})
         auditlog.register(EvidenceRevision, exclude_fields=["hash"])
+        auditlog.register(RequirementAssignment, m2m_fields={"assignees", "requirement_assessments"})
 
         from django.db.models.signals import post_delete
 

@@ -158,7 +158,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": VERSION,
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
-    "ENUM_NAME_OVERRIDES": {},
+    "ENUM_NAME_OVERRIDES": {"AssignmentStatusEnum": "core.models.RequirementAssignment.Status"},
 }
 
 # --- Bootstrap / demo ---------------------------------------------------------

@@ -145,6 +145,37 @@ def _evidence_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
     }
 
 
+def _assignment_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.compliance import create_audit
+    from core.models import RequirementAssignment
+    from iam.models import User
+    from library import services
+    from library.models import Framework, StoredLibrary
+
+    urn = "urn:demo:risk:library:demo-security-baseline"
+    if not Framework.objects.filter(library__urn=urn).exists():
+        services.import_library(StoredLibrary.objects.get(urn=urn))
+    framework = Framework.objects.get(library__urn=urn)
+    folder = world["corp"] if scope == "in" else world["other"]
+    perimeter = Perimeter.objects.create(name=f"WP-{scope}", folder=folder)
+    audit = create_audit({"name": f"W-{scope}", "perimeter": perimeter, "framework": framework})
+    items = list(audit.requirement_assessments.filter(requirement__assessable=True)[:3])
+    assignee = User.objects.create_user(email=f"assignee-{scope}@w.test", password=None)
+    obj = RequirementAssignment.objects.create(compliance_assessment=audit, folder=folder)
+    obj.assignees.set([assignee])
+    obj.requirement_assessments.set(items[:1])
+    return {
+        "detail": f"/api/requirement-assignments/{obj.pk}/",
+        "patch": {"requirement_assessments": [str(items[1].pk)]},
+        "list": "/api/requirement-assignments/",
+        "create": {
+            "compliance_assessment": str(audit.pk),
+            "assignees": [str(assignee.pk)],
+            "requirement_assessments": [str(items[2].pk)],
+        },
+    }
+
+
 CASES = {
     "perimeter": _perimeter_case,
     "usergroup": _group_case,
@@ -153,6 +184,7 @@ CASES = {
     "complianceassessment": _audit_case,
     "appliedcontrol": _control_case,
     "evidence": _evidence_case,
+    "requirementassignment": _assignment_case,
 }
 
 

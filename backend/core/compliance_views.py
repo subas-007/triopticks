@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
@@ -27,6 +27,7 @@ from core.models import (
     FilteringLabel,
     Perimeter,
     RequirementAssessment,
+    RequirementAssignment,
 )
 from iam import rbac
 from iam.models import Folder, User
@@ -41,6 +42,14 @@ NAME_VERSION_TAKEN = "An audit with this name and version already exists on this
 AUDIT_LOCKED = "Audit is locked."  # OQ-04: 403 with this exact text
 NA_JUSTIFICATION = "A justification is required for Not applicable."
 SECTION_NOT_ASSESSABLE = "This requirement is a section and cannot be assessed."
+# LG-04 FIELDS_OK: what an assignee (without a normal change grant) may change.
+ASSIGNEE_FIELDS = frozenset(
+    {"result", "score", "is_scored", "observation", "status", "evidences", "applied_controls", "answers"}
+)
+ASSIGNEE_FIELD_DENIED = (
+    "As an assignee you can change only the result, score, observation, status, evidences and controls."
+)
+RA_EDIT_ACTIONS = frozenset({"update", "partial_update", "create_applied_control", "upload_evidence"})
 
 
 def done_blocked(progress: int) -> str:
@@ -234,9 +243,13 @@ class ComplianceAssessmentViewSet(BaseModelViewSet):
         if serializer.instance.selected_implementation_groups != before:
             compliance.apply_groups(serializer.instance)
         if serializer.instance.folder_id:
-            serializer.instance.requirement_assessments.exclude(
-                folder_id=serializer.instance.folder_id
-            ).update(folder_id=serializer.instance.folder_id)
+            for related in (
+                serializer.instance.requirement_assessments,
+                serializer.instance.requirement_assignments,
+            ):
+                related.exclude(folder_id=serializer.instance.folder_id).update(
+                    folder_id=serializer.instance.folder_id
+                )
 
     def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         super().update(request, *args, **kwargs)
@@ -297,14 +310,16 @@ class ComplianceAssessmentViewSet(BaseModelViewSet):
     )
     @action(detail=True, methods=["get"])
     def tree(self, request: Request, pk: str | None = None) -> Response:
-        # Auditee scope (only assigned requirements) joins with assignments in WBS 2.9.
         audit = self.get_object()
         nodes = RequirementNode.objects.filter(framework_id=audit.framework_id).order_by("order_id")
         data = RequirementNodeSerializer(nodes, many=True, context=self.get_serializer_context()).data
-        assessments = {
-            str(ra.requirement_id): ra
-            for ra in RequirementAssessment.objects.filter(compliance_assessment=audit)
-        }
+        # ADR-0004: an assignee without a role on the audit sees only its assigned requirements.
+        visible = RequirementAssessment.objects.filter(
+            compliance_assessment=audit,
+            pk__in=rbac.viewable_ids(request.user, RequirementAssessment),
+        )
+        assessments = {str(ra.requirement_id): ra for ra in visible}
+        partial = not rbac.is_access_allowed(request.user, "view_requirementassessment", audit.folder)
 
         def assessment(node: Any) -> dict[str, Any]:
             ra = assessments.get(str(node["id"]))
@@ -322,7 +337,20 @@ class ComplianceAssessmentViewSet(BaseModelViewSet):
                 }
             }
 
-        return Response({"id": str(audit.pk), "str": str(audit), "children": nest(data, assessment)})
+        children = nest(data, assessment)
+        if partial:
+            children = prune(children)
+        return Response({"id": str(audit.pk), "str": str(audit), "children": children})
+
+
+def prune(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the nodes that carry a visible assessment, with the sections above them."""
+    kept = []
+    for item in items:
+        item["children"] = prune(item["children"])
+        if item.get("assessment") is not None or item["children"]:
+            kept.append(item)
+    return kept
 
 
 # --- requirement assessments (FR-CMP-05, 09, 12; LG-11, LG-12) -----------------------------------
@@ -337,6 +365,9 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
     assessable = serializers.BooleanField(source="requirement.assessable", read_only=True)
     applied_controls = ScopedRelatedField(model=AppliedControl, many=True, required=False)
     evidences = ScopedRelatedField(model=Evidence, many=True, required=False)
+    assignment = serializers.SerializerMethodField(
+        help_text="The open assignment holding this requirement (banner, FR-ASG-09), or null"
+    )
 
     class Meta:
         model = RequirementAssessment
@@ -360,10 +391,32 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
             "review_observation",
             "applied_controls",
             "evidences",
+            "assignment",
             "created_at",
             "updated_at",
         )
         read_only_fields = ("selected", "created_at", "updated_at")
+
+    @extend_schema_field(
+        inline_serializer(
+            "OpenAssignment",
+            {
+                "id": serializers.UUIDField(),
+                "status": serializers.CharField(),
+                "assignees": serializers.ListField(child=serializers.CharField()),
+            },
+            allow_null=True,
+        )
+    )
+    def get_assignment(self, obj: RequirementAssessment) -> dict[str, Any] | None:
+        for assignment in obj.assignments.all():
+            if assignment.status != RequirementAssignment.Status.CLOSED:
+                return {
+                    "id": str(assignment.pk),
+                    "status": assignment.status,
+                    "assignees": sorted(str(u) for u in assignment.assignees.all()),
+                }
+        return None
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         ra: RequirementAssessment = self.instance  # type: ignore[assignment]
@@ -397,6 +450,7 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
         "review_state",
         "applied_controls",
         "evidences",
+        "assignments",
     ]
     search_fields: ClassVar = ["requirement__ref_id", "requirement__name", "observation"]
     ordering_fields: ClassVar = ["requirement__order_id", "result", "status", "updated_at"]
@@ -407,8 +461,13 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
             super()
             .get_queryset()
             .select_related("folder", "compliance_assessment", "requirement", "requirement__framework")
-            .prefetch_related("applied_controls", "evidences")
+            .prefetch_related("applied_controls", "evidences", "assignments__assignees")
         )
+
+    def assignee_only(self, obj: Any) -> bool:
+        """LG-04: no normal change grant, but an assignee of a started, editable assignment."""
+        user = self.request.user
+        return not rbac.can_on_object(user, "change", obj) and rbac.can_edit_as_assignee(user, obj)
 
     permission_overrides: ClassVar = {
         "create_applied_control": "change_requirementassessment",
@@ -420,12 +479,18 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
         raise MethodNotAllowed("POST")
 
     def check_object_permissions(self, request: Request, obj: Any) -> None:
+        # LG-04 order, once visible (404 came first): assessable (400) → lock (403) → permission (403).
+        if self.action in RA_EDIT_ACTIONS:
+            if not obj.requirement.assessable:
+                raise ValidationError({"non_field_errors": [SECTION_NOT_ASSESSABLE]})
+            if obj.compliance_assessment.is_locked:
+                raise PermissionDenied(AUDIT_LOCKED)
+            if self.action != "create_applied_control" and self.assignee_only(obj):
+                data = request.data if hasattr(request.data, "keys") else {}
+                if self.action != "upload_evidence" and set(data.keys()) - ASSIGNEE_FIELDS:
+                    raise PermissionDenied(ASSIGNEE_FIELD_DENIED)
+                return
         super().check_object_permissions(request, obj)
-        if (
-            self.action in {"update", "partial_update", "create_applied_control", "upload_evidence"}
-            and obj.compliance_assessment.is_locked
-        ):
-            raise PermissionDenied(AUDIT_LOCKED)
 
     @extend_schema(
         request=GapControlSerializer,
@@ -457,9 +522,11 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
         if not ra.requirement.assessable:
             raise ValidationError(SECTION_NOT_ASSESSABLE)
         folder = ra.compliance_assessment.folder
-        for perm in ("add_evidence", "add_evidencerevision"):
-            if not rbac.is_access_allowed(request.user, perm, folder):
-                raise PermissionDenied(CREATE_DENIED)
+        # Assignees may add evidence on their assigned items (§6.2 "VAC on assigned items").
+        if not self.assignee_only(ra):
+            for perm in ("add_evidence", "add_evidencerevision"):
+                if not rbac.is_access_allowed(request.user, perm, folder):
+                    raise PermissionDenied(CREATE_DENIED)
         body = UploadEvidenceSerializer(data=request.data, context=self.get_serializer_context())
         body.is_valid(raise_exception=True)
         data = body.validated_data
@@ -483,18 +550,23 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
     def object_permissions(self, obj: Any) -> dict[str, bool]:
         rights = super().object_permissions(obj)
         locked = obj.compliance_assessment.is_locked
-        change = rights["change"] and not locked and obj.requirement.assessable
+        open_ = not locked and obj.requirement.assessable
+        assignee = open_ and self.assignee_only(obj)
+        full = rights["change"] and open_
         folder = obj.compliance_assessment.folder
         user = self.request.user
         return {
-            "upload_evidence": change
-            and rbac.is_access_allowed(user, "add_evidence", folder)
-            and rbac.is_access_allowed(user, "add_evidencerevision", folder),
-            "change": change,
+            "upload_evidence": assignee
+            or (
+                full
+                and rbac.is_access_allowed(user, "add_evidence", folder)
+                and rbac.is_access_allowed(user, "add_evidencerevision", folder)
+            ),
+            "change": full or assignee,
+            # LG-04: assignees change only ASSIGNEE_FIELDS, so the reviewer flag stays with the team.
+            "review": full,
+            "assignee_only": assignee,
             "delete": False,
             # §7.10: change here and add_appliedcontrol in the audit's domain.
-            "create_control": change
-            and rbac.is_access_allowed(
-                self.request.user, "add_appliedcontrol", obj.compliance_assessment.folder
-            ),
+            "create_control": full and rbac.is_access_allowed(user, "add_appliedcontrol", folder),
         }

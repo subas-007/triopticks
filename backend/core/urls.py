@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
+from core.assignment_views import RequirementAssignmentViewSet
 from core.compliance_views import ComplianceAssessmentViewSet, RequirementAssessmentViewSet
 from core.control_views import AppliedControlViewSet
 from core.evidence_views import EvidenceRevisionViewSet, EvidenceViewSet
@@ -44,6 +45,7 @@ router.register("folders", FolderViewSet, basename="folders")
 router.register("perimeters", PerimeterViewSet, basename="perimeters")
 router.register("compliance-assessments", ComplianceAssessmentViewSet, basename="compliance-assessments")
 router.register("requirement-assessments", RequirementAssessmentViewSet, basename="requirement-assessments")
+router.register("requirement-assignments", RequirementAssignmentViewSet, basename="requirement-assignments")
 router.register("applied-controls", AppliedControlViewSet, basename="applied-controls")
 router.register("evidences", EvidenceViewSet, basename="evidences")
 router.register("evidence-revisions", EvidenceRevisionViewSet, basename="evidence-revisions")

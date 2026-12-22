@@ -11,18 +11,26 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import renderers, serializers
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.request import Request
 
 from core import clock, evidence, files
-from core.api import BaseModelSerializer, BaseModelViewSet, ScopedRelatedField
+from core.api import CREATE_DENIED, BaseModelSerializer, BaseModelViewSet, ScopedRelatedField
 from core.control_views import validate_link
 from core.models import Evidence, EvidenceRevision, FilteringLabel
+from iam import rbac
 from iam.models import Folder, User
 
 NAME_TAKEN = "An evidence with this name already exists in this domain."
 FILE_OR_LINK = "Give a file, a link, or both."
+
+
+def may_add_revision(user: Any, target: Evidence) -> bool:
+    """add_evidencerevision on the evidence's folder, or an assignee working on an item it backs."""
+    return rbac.is_access_allowed(user, "add_evidencerevision", target.folder) or (
+        rbac.assignee_editable(user, Evidence).filter(pk=target.pk).exists()
+    )
 
 
 class EvidenceSerializer(BaseModelSerializer):
@@ -124,10 +132,8 @@ class EvidenceViewSet(BaseModelViewSet):
         )
 
     def object_permissions(self, obj: Any) -> dict[str, bool]:
-        from iam import rbac
-
         rights = super().object_permissions(obj)
-        rights["add_revision"] = rbac.is_access_allowed(self.request.user, "add_evidencerevision", obj.folder)
+        rights["add_revision"] = may_add_revision(self.request.user, obj)
         return rights
 
     @classmethod
@@ -218,9 +224,15 @@ class EvidenceRevisionViewSet(BaseModelViewSet):
         rights = super().object_permissions(obj)
         return {"change": False, "delete": rights["delete"]}
 
-    def get_target_folder(self, validated_data: dict[str, Any]) -> Folder:
-        folder: Folder = validated_data["evidence"].folder
-        return folder
+    def may_create_somewhere(self) -> bool:
+        # Assignees may add revisions to the evidences of their assigned items (§6.2, ADR-0004).
+        return super().may_create_somewhere() or rbac.assignee_editable(self.request.user, Evidence).exists()
+
+    def check_create(self, validated_data: dict[str, Any]) -> Folder:
+        target: Evidence = validated_data["evidence"]
+        if may_add_revision(self.request.user, target):
+            return target.folder
+        raise PermissionDenied(CREATE_DENIED)
 
     def save_new(self, serializer: Any) -> None:
         data = serializer.validated_data

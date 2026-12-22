@@ -176,3 +176,78 @@ def test_access_oracle_random_worlds(root: Folder) -> None:
                 assert _list_ids(user, "folders") == oracle.allowed(user, "view_folder"), (world, user.email)
             transaction.set_rollback(True)
     assert checked > 10_000
+
+
+ASSIGNMENT_WORLDS = 30
+ASSIGNED_MODELS = ("complianceassessment", "requirementassessment", "requirementassignment")
+
+
+def test_access_oracle_with_assignments(root: Folder) -> None:
+    """ADR-0004: folder grants ∪ started assignments the user is an assignee of, read from raw rows."""
+    from core.compliance import create_audit
+    from core.models import ComplianceAssessment, RequirementAssessment, RequirementAssignment
+    from library import services
+    from library.models import Framework, StoredLibrary
+
+    services.import_library(StoredLibrary.objects.get(urn="urn:demo:risk:library:demo-security-baseline"))
+    framework = Framework.objects.get()
+    statuses = RequirementAssignment.Status.values
+    rng = random.Random(SEED + 1)
+    models = {
+        "complianceassessment": ComplianceAssessment,
+        "requirementassessment": RequirementAssessment,
+        "requirementassignment": RequirementAssignment,
+    }
+    paths = {
+        "complianceassessment": "compliance-assessments",
+        "requirementassessment": "requirement-assessments",
+        "requirementassignment": "requirement-assignments",
+    }
+    compared = 0
+    for world in range(ASSIGNMENT_WORLDS):
+        with transaction.atomic():
+            users, folders = _build_world(rng, root)
+            for d in folders[1:]:
+                if rng.random() < 0.6:
+                    perimeter = Perimeter.objects.create(name=f"A{world}", folder=d)
+                    create_audit({"name": f"Audit {d.name}", "perimeter": perimeter, "framework": framework})
+            audits = list(ComplianceAssessment.objects.all())
+            for audit in audits:
+                items = list(audit.requirement_assessments.filter(requirement__assessable=True))
+                for _ in range(rng.randint(0, 2)):
+                    g = RequirementAssignment.objects.create(
+                        compliance_assessment=audit, folder=audit.folder, status=rng.choice(statuses)
+                    )
+                    g.assignees.set(rng.sample(users, rng.randint(1, 2)))
+                    g.requirement_assessments.set(rng.sample(items, rng.randint(1, min(3, len(items)))))
+            oracle = Oracle(root.id)
+            started = [
+                (set(g.assignees.values_list("id", flat=True)), g)
+                for g in RequirementAssignment.objects.exclude(status="draft")
+            ]
+            for user in users:
+                user = User.objects.get(pk=user.pk)
+                if not user.is_active:
+                    continue
+                mine = [g for assignees, g in started if user.id in assignees]
+                via = {
+                    "requirementassignment": {g.pk for g in mine},
+                    "complianceassessment": {g.compliance_assessment_id for g in mine},
+                    "requirementassessment": {
+                        pk for g in mine for pk in g.requirement_assessments.values_list("id", flat=True)
+                    },
+                }
+                for name in ASSIGNED_MODELS:
+                    model = models[name]
+                    by_folder = set(
+                        model.objects.filter(  # type: ignore[attr-defined]
+                            folder_id__in=oracle.allowed(user, f"view_{name}")
+                        ).values_list("id", flat=True)
+                    )
+                    expected = by_folder | via[name]
+                    assert _list_ids(user, paths[name]) == expected, (world, user.email, name)
+                    for obj in model.objects.all():  # type: ignore[attr-defined]
+                        assert rbac.can_on_object(user, "view", obj) == (obj.pk in expected), (world, name)
+                        compared += 1
+            transaction.set_rollback(True)
+    assert compared > 1000

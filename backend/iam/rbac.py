@@ -6,6 +6,9 @@ ALLOWED(u, p, F) = u.is_active ∧ ( GRANT(u, p, F) ∨ REF_VIEW(p, F) ∨ GLOBA
 * REF_VIEW: view of a referential model in root is granted to every active user (Spec §6.2).
 * GLOBAL (ADR-0008): some models live only in root (users, roles, labels, settings). Holding p
   for such a model in *any* folder also covers root for p. Change/delete stay root-grant only.
+* ASSIGNED (ADR-0004): view of audits, requirement assessments, assignments and their evidences
+  is also granted to the assignees of a started assignment, whatever their roles. Edits through an
+  assignment are a separate, field-limited gate (LG-04) checked by the requirement view.
 
 Results are memoized per user object for the length of one request.
 """
@@ -179,9 +182,54 @@ def _perm(verb: str, model: type[models.Model]) -> str:
     return f"{verb}_{model._meta.model_name}"
 
 
+# --- assignment scope (ADR-0004, LG-04) ------------------------------------------------------
+# An assignee sees what it was assigned, whatever its roles: model -> ORM path to the assignees.
+# The path's prefix (without "assignees") leads to the assignment, so status filters the same row.
+ASSIGNMENT_SCOPE_PATHS = {
+    "requirementassignment": "assignees",
+    "requirementassessment": "assignments__assignees",
+    "complianceassessment": "requirement_assignments__assignees",
+    "evidence": "requirement_assessments__assignments__assignees",
+    "evidencerevision": "evidence__requirement_assessments__assignments__assignees",
+}
+# RequirementAssignment.Status values (iam does not import core). A draft is still being prepared,
+# so it is not shown to its assignees; LG-04 lets them edit only in the editable states.
+ASSIGNMENT_VISIBLE_STATUSES = ("in_progress", "submitted", "changes_requested", "closed")
+ASSIGNMENT_EDITABLE_STATUSES = ("in_progress", "changes_requested")
+
+
+def _assignment_filter(model: type[models.Model], user: Any, statuses: Iterable[str]) -> dict[str, Any]:
+    path = ASSIGNMENT_SCOPE_PATHS[model._meta.model_name or ""]
+    prefix = path[: -len("assignees")]
+    return {f"{path}__id": user.pk, f"{prefix}status__in": list(statuses)}
+
+
+def assignment_view_q(user: Any, model: type[models.Model]) -> Q | None:
+    """View granted through assignments, or None when the model has no assignment scope."""
+    if model._meta.model_name not in ASSIGNMENT_SCOPE_PATHS or not _is_active_user(user):
+        return None
+    ids = model.objects.filter(**_assignment_filter(model, user, ASSIGNMENT_VISIBLE_STATUSES))  # type: ignore[attr-defined]
+    return Q(pk__in=ids.values("pk"))
+
+
+def assignee_editable(user: Any, model: type[models.Model]) -> QuerySet[Any]:
+    """Objects of `model` reachable from an assignment the user may work on now (LG-04 ASG)."""
+    if model._meta.model_name not in ASSIGNMENT_SCOPE_PATHS or not _is_active_user(user):
+        return model.objects.none()  # type: ignore[attr-defined,no-any-return]
+    return model.objects.filter(  # type: ignore[attr-defined,no-any-return]
+        **_assignment_filter(model, user, ASSIGNMENT_EDITABLE_STATUSES)
+    ).distinct()
+
+
+def can_edit_as_assignee(user: Any, obj: models.Model) -> bool:
+    return assignee_editable(user, type(obj)).filter(pk=obj.pk).exists()
+
+
 def _scoped_ids(user: Any, model: type[models.Model], verb: str) -> QuerySet[Any]:
     folder_ids = allowed_folder_ids(user, _perm(verb, model))
     q = Q(**{f"{iam_folder_path(model)}__in": folder_ids})
+    if verb == "view" and (assigned := assignment_view_q(user, model)) is not None:
+        q |= assigned
     if model is User and verb == "view" and _is_active_user(user):
         q |= Q(pk=user.pk)  # a user can always see themself (OQ-05)
     if model._meta.model_name == "personalaccesstoken":
@@ -209,7 +257,11 @@ def can_on_object(user: Any, verb: str, obj: models.Model) -> bool:
         return _is_active_user(user) and obj.user_id == user.pk  # type: ignore[attr-defined]
     if model is User and verb == "view" and _is_active_user(user) and obj.pk == user.pk:
         return True
-    return is_access_allowed(user, _perm(verb, model), get_iam_folder(obj))
+    if is_access_allowed(user, _perm(verb, model), get_iam_folder(obj)):
+        return True
+    if verb == "view" and (assigned := assignment_view_q(user, model)) is not None:
+        return bool(model.objects.filter(assigned, pk=obj.pk).exists())  # type: ignore[attr-defined]
+    return False
 
 
 def is_admin(user: Any) -> bool:

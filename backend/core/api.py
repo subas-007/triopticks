@@ -179,9 +179,12 @@ class BaseModelViewSet(viewsets.ModelViewSet):
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         # LG-05: a caller who may not create this kind of object anywhere gets 403 before validation,
         # so link-gate 400s never reveal anything to them.
-        if not rbac.holds_permission_anywhere(request.user, f"add_{self.model._meta.model_name}"):
+        if not self.may_create_somewhere():
             raise PermissionDenied(CREATE_DENIED)
         return super().create(request, *args, **kwargs)
+
+    def may_create_somewhere(self) -> bool:
+        return rbac.holds_permission_anywhere(self.request.user, f"add_{self.model._meta.model_name}")
 
     def perform_create(self, serializer: Any) -> None:
         with transaction.atomic():

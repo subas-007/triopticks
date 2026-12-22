@@ -4,9 +4,14 @@ import { message, superValidate } from 'sveltekit-superforms';
 import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 import { m } from '#lib/paraglide/messages.js';
 import { backend, readJson, setTokenCookie } from '#lib/server/backend.ts';
-import { safeNext } from '#lib/utils/gates.ts';
+import { isNextSafe } from '#lib/utils/gates.ts';
 import { loginSchema } from './schema.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+/** LG-22: a safe `next`, else "/", which sends each user to its home (auditees: My assignments). */
+function landing(next: string | null): string {
+	return isNextSafe(next) ? next : '/';
+}
 
 async function firstRunAvailable(fetchFn: typeof fetch): Promise<boolean> {
 	try {
@@ -18,7 +23,7 @@ async function firstRunAvailable(fetchFn: typeof fetch): Promise<boolean> {
 }
 
 export const load: PageServerLoad = async ({ locals, url, fetch }) => {
-	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
+	if (locals.user) redirect(303, landing(url.searchParams.get('next')));
 	return {
 		form: await superValidate(zod4(loginSchema)),
 		firstRun: await firstRunAvailable(fetch)
@@ -47,6 +52,6 @@ export const actions: Actions = {
 		const body = await readJson<{ token: string; expiry: string | null }>(res);
 		if (!body?.token) return message(form, m.server_unreachable(), { status: 502 });
 		setTokenCookie(cookies, body.token, body.expiry, url.protocol === 'https:');
-		redirect(303, safeNext(url.searchParams.get('next')));
+		redirect(303, landing(url.searchParams.get('next')));
 	}
 };

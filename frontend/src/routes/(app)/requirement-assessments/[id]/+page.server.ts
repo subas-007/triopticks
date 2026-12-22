@@ -32,16 +32,21 @@ export const load: PageServerLoad = async (event) => {
 	if (!UUID.test(event.params.id)) error(404, m.error_404_title());
 	const ra = await getJson<ApiObject>(event, `/requirement-assessments/${event.params.id}/`);
 	const audit = ra.compliance_assessment as Ref;
-	const [node, auditObj, results, statuses, reviewStates, priorities] = await Promise.all([
-		getJson<ApiObject>(event, `/requirement-nodes/${(ra.requirement as Ref).id}/`),
-		getJson<ApiObject>(event, `/compliance-assessments/${audit.id}/`),
-		choices(event, 'result'),
-		choices(event, 'status'),
-		choices(event, 'review_state'),
-		api(event, '/applied-controls/priority/').then(async (r) =>
-			r.ok ? ((await readJson<Choice[]>(r)) ?? []) : []
-		)
-	]);
+	const [node, auditObj, results, statuses, reviewStates, priorities, assignmentStatuses] = await Promise.all(
+		[
+			getJson<ApiObject>(event, `/requirement-nodes/${(ra.requirement as Ref).id}/`),
+			getJson<ApiObject>(event, `/compliance-assessments/${audit.id}/`),
+			choices(event, 'result'),
+			choices(event, 'status'),
+			choices(event, 'review_state'),
+			api(event, '/applied-controls/priority/').then(async (r) =>
+				r.ok ? ((await readJson<Choice[]>(r)) ?? []) : []
+			),
+			api(event, '/requirement-assignments/status/').then(async (r) =>
+				r.ok ? ((await readJson<Choice[]>(r)) ?? []) : []
+			)
+		]
+	);
 	const controls = (ra.applied_controls as Ref[] | undefined) ?? [];
 	const evidences = (ra.evidences as Ref[] | undefined) ?? [];
 	const values: RequirementForm = {
@@ -70,6 +75,7 @@ export const load: PageServerLoad = async (event) => {
 		results,
 		statuses,
 		reviewStates,
+		assignmentStatuses,
 		priorities: priorities.map((p) => ({ value: String(p.value), label: p.label })),
 		controls,
 		evidences,
@@ -88,9 +94,18 @@ export const actions: Actions = {
 	gap: (event) => gapAction(event, `/requirement-assessments/${event.params.id}/create-applied-control/`),
 	upload: (event) => uploadAction(event, `/requirement-assessments/${event.params.id}/upload-evidence/`),
 	save: async (event) => {
-		const form = await superValidate(event.request, zod4(requirementSchema));
+		const data = await event.request.formData();
+		const form = await superValidate(data, zod4(requirementSchema));
 		if (!form.valid) return fail(400, { form });
-		const payload = { ...form.data, score: form.data.is_scored ? form.data.score : null };
+		const payload: Partial<RequirementForm> = {
+			...form.data,
+			score: form.data.is_scored ? form.data.score : null
+		};
+		// LG-04: an assignee sends only what it may change; the API refuses the rest (403).
+		if (data.get('assignee_only') === 'true') {
+			delete payload.review_state;
+			delete payload.review_observation;
+		}
 		const res = await api(event, `/requirement-assessments/${event.params.id}/`, {
 			method: 'PATCH',
 			json: payload

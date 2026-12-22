@@ -12,7 +12,7 @@
 	import ConfirmModal from '#lib/components/Modals/ConfirmModal.svelte';
 	import ResultBadge from '#lib/components/ResultBadge.svelte';
 	import Checkbox from '#lib/components/fields/Checkbox.svelte';
-	import type { AuditSection } from './+page.server.ts';
+	import type { AuditSection } from '#lib/utils/tree.ts';
 
 	/** Audit detail (Spec §11.3 item 2): summary and actions, figures, groups, requirements by section. */
 	let { data, form } = $props();
@@ -81,6 +81,9 @@
 {#key data.obj.id}
 	<DetailView urlModel="compliance-assessments" obj={data.obj} choices={data.choices}>
 		{#snippet actions()}
+			{#if data.canViewAssignments}
+				<a class="btn-secondary" href="/compliance-assessments/{data.obj.id}/assignments">{m.asg_title()}</a>
+			{/if}
 			{#if canChange && data.obj.status !== 'done'}
 				<form method="POST" action="?/done" {@attach fromAction(enhance, () => saved(m.updated()))}>
 					<button type="submit" class="btn-secondary">{m.ca_mark_done()}</button>

@@ -82,6 +82,13 @@
 		}
 	}
 	const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : m.none());
+	// FR-ASG-09: the open assignment holding this requirement, for the banner.
+	const assignment = $derived(
+		data.ra.assignment as { id: string; status: string; assignees: string[] } | null | undefined
+	);
+	const assignmentStatus = $derived(
+		data.assignmentStatuses.find((s) => s.value === assignment?.status)?.label ?? assignment?.status ?? ''
+	);
 
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key.toLowerCase() !== 's' || !(event.metaKey || event.ctrlKey)) return;
@@ -94,6 +101,18 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="flex max-w-4xl flex-col gap-6">
+	{#if assignment}
+		<p role="status" class="card px-4 py-3 text-sm text-text">
+			{#if rights.assignee_only}
+				{m.asg_banner_assignee({ status: assignmentStatus })}
+			{:else}
+				{m.asg_banner_team({ status: assignmentStatus, names: assignment.assignees.join(', ') })}
+				<a class="link" href="/compliance-assessments/{data.audit.id}/assignments">
+					{m.asg_view_assignments()}
+				</a>
+			{/if}
+		</p>
+	{/if}
 	<section aria-labelledby="requirement-heading" class="card">
 		<div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
 			<h2 id="requirement-heading" class="flex-1 text-base font-semibold text-text">
@@ -143,6 +162,7 @@
 				{@attach fromAction(enhance)}
 			>
 				{#if $message?.type === 'error'}<ErrorBanner messages={$message.text} />{/if}
+				{#if rights.assignee_only}<input type="hidden" name="assignee_only" value="true" />{/if}
 				<fieldset disabled={!canChange} class="flex flex-col gap-4">
 					<SegmentedControl
 						name="result"
@@ -257,22 +277,24 @@
 					{/if}
 				</fieldset>
 
-				<fieldset disabled={!canChange} class="flex flex-col gap-4 border-t border-border pt-4">
-					<legend class="float-left text-sm font-semibold text-text">{m.ca_review_title()}</legend>
-					<Select
-						name="review_state"
-						label={m.ca_review_state()}
-						options={reviewOptions}
-						bind:value={$form.review_state}
-						errors={$errors.review_state}
-					/>
-					<TextArea
-						name="review_observation"
-						label={m.ca_review_note()}
-						bind:value={$form.review_observation}
-						errors={$errors.review_observation}
-					/>
-				</fieldset>
+				{#if !rights.assignee_only}
+					<fieldset disabled={!canChange} class="flex flex-col gap-4 border-t border-border pt-4">
+						<legend class="float-left text-sm font-semibold text-text">{m.ca_review_title()}</legend>
+						<Select
+							name="review_state"
+							label={m.ca_review_state()}
+							options={reviewOptions}
+							bind:value={$form.review_state}
+							errors={$errors.review_state}
+						/>
+						<TextArea
+							name="review_observation"
+							label={m.ca_review_note()}
+							bind:value={$form.review_observation}
+							errors={$errors.review_observation}
+						/>
+					</fieldset>
+				{/if}
 
 				{#if canChange}
 					<div class="flex justify-end gap-2 pt-2">

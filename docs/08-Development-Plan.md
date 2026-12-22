@@ -73,7 +73,7 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 | 2.6 | **Done 2026-12-22** (baseline copies linked controls; `core.clock` per ADR-0006; list ETA flagged when overdue; detail lists the requirements using the control): AppliedControl (prefill, quadrant, overdue, todo, duplicate) + list screen | FR-CTL-01…06 | AT-CTL-* |
 | 2.7 | **Done 2026-12-22** (E2E-3 runs at Gate G2): Gap → control (RA): requirement page links controls and offers "Create control from gap" for (partially) non-compliant results | FR-CMP-13 | AT-CMP-GAP2CTL, E2E-3 |
 | 2.8 | **Done 2026-12-22** (libmagic content sniffing with an ODF zip fallback; files under ATTACHMENT_ROOT, never served by URL; downloads stream through the API with attachment, nosniff and sandbox headers; upload from the requirement page; E2E-6 runs at Gate G2): Evidence + revisions + file validation + private storage + download | FR-EVD-01…05 | AT-FILES-*, E2E-6 |
-| 2.9 | Assignments: model, overlap, state machine, events, auditee gate, My assignments, assignments page | FR-ASG-01…10 | AT-WF-*, E2E-2 |
+| 2.9 | **Done 2026-12-22** (assignees see an assignment once started; reopening a closed one is refused if it would overlap; analysts see a banner, assignees a field-limited form; login and "/" send auditees to My assignments; E2E-2 runs at Gate G2): Assignments: model, overlap, state machine, events, auditee gate, My assignments, assignments page | FR-ASG-01…10 | AT-WF-*, E2E-2 |
 | 2.10 | Audit CSV export | FR-CMP-11 | AT-CMP-EXPORT |
 
 ### Phase 3 — Assets, risk, analytics (S6–S7)

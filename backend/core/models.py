@@ -310,3 +310,55 @@ class EvidenceRevision(AbstractBaseModel, FolderMixin):
 
     def __str__(self) -> str:
         return f"{self.evidence} v{self.version}"
+
+
+class RequirementAssignment(AbstractBaseModel, FolderMixin):
+    """Delegation of part of an audit to assignees, with a review workflow (Spec §6.5, §7.6)."""
+
+    IAM_SCOPE_FIELD: ClassVar[str] = "compliance_assessment"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        IN_PROGRESS = "in_progress", "In progress"
+        SUBMITTED = "submitted", "Submitted"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        CLOSED = "closed", "Closed"
+
+    # LG-04: an assignee may edit its requirements only in these states.
+    EDITABLE_STATUSES: ClassVar[tuple[str, ...]] = (Status.IN_PROGRESS, Status.CHANGES_REQUESTED)
+
+    compliance_assessment = models.ForeignKey(
+        ComplianceAssessment, on_delete=models.CASCADE, related_name="requirement_assignments"
+    )
+    assignees = models.ManyToManyField("iam.User", related_name="requirement_assignments")
+    requirement_assessments = models.ManyToManyField(RequirementAssessment, related_name="assignments")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+
+    class Meta:
+        ordering: ClassVar = ["-created_at"]
+        permissions: ClassVar = [
+            ("transition_requirementassignment", "Can start, review, close and reopen assignments")
+        ]
+
+    def __str__(self) -> str:
+        when = f" · {self.created_at:%Y-%m-%d}" if self.created_at else ""
+        return f"{self.compliance_assessment}{when}"
+
+
+class RequirementAssignmentEvent(models.Model):
+    """One transition of an assignment: who moved it to which status, with optional notes (FR-ASG-06)."""
+
+    IAM_SCOPE_FIELD: ClassVar[str] = "assignment"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    assignment = models.ForeignKey(RequirementAssignment, on_delete=models.CASCADE, related_name="events")
+    event_type = models.CharField(max_length=20, choices=RequirementAssignment.Status.choices)
+    event_actor = models.ForeignKey("iam.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    event_notes = models.TextField(max_length=2000, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering: ClassVar = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.assignment_id} → {self.event_type}"

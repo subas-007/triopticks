@@ -24,6 +24,7 @@ from core.models import (
     FilteringLabel,
     Perimeter,
     RequirementAssessment,
+    RequirementAssignment,
 )
 from core.pagination import DefaultPagination
 from core.services import next_ref_id
@@ -211,6 +212,7 @@ CHOICE_FIELDS: dict[str, tuple[Any, str]] = {
     "requirement-assessments/status": (RequirementAssessment, "status"),
     "requirement-assessments/result": (RequirementAssessment, "result"),
     "requirement-assessments/review_state": (RequirementAssessment, "review_state"),
+    "requirement-assignments/status": (RequirementAssignment, "status"),
     "applied-controls/status": (AppliedControl, "status"),
     "applied-controls/priority": (AppliedControl, "priority"),
     "applied-controls/effort": (AppliedControl, "effort"),

@@ -4,49 +4,11 @@ import { api, readJson, splitErrors } from '#lib/server/backend.ts';
 import { deleteAction, getJson, loadChoices } from '#lib/server/crud.ts';
 import { getModel } from '#lib/utils/crud.ts';
 import type { ApiErrors, ApiObject, Choice } from '#lib/types.ts';
+import { sections, type AuditTreeNode } from '#lib/utils/tree.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const def = getModel('compliance-assessments')!;
-
-export interface AuditTreeNode {
-	id: string;
-	ref_id: string;
-	name: string;
-	assessable: boolean;
-	depth: number;
-	implementation_groups: string[] | null;
-	assessment: {
-		id: string;
-		result: string;
-		status: string;
-		score: number | null;
-		is_scored: boolean;
-		selected: boolean;
-		review_state: string;
-	} | null;
-	children: AuditTreeNode[];
-}
-
-/** A top-level section and every node under it, in file order, with its nesting level. */
-export interface AuditSection {
-	node: AuditTreeNode;
-	rows: { node: AuditTreeNode; level: number }[];
-}
-
-function sections(roots: AuditTreeNode[]): AuditSection[] {
-	return roots.map((root) => {
-		const rows: AuditSection['rows'] = [];
-		const walk = (nodes: AuditTreeNode[], level: number) => {
-			for (const node of nodes) {
-				rows.push({ node, level });
-				walk(node.children, level + 1);
-			}
-		};
-		walk(root.children, 0);
-		return { node: root, rows };
-	});
-}
 
 async function choices(event: RequestEvent, path: string): Promise<Choice[]> {
 	const res = await api(event, `/${path}/`);
@@ -78,6 +40,7 @@ export const load: PageServerLoad = async (event) => {
 		results,
 		statuses,
 		canAssess: !obj.is_locked && assessIds.includes(folderId),
+		canViewAssignments: (event.locals.user?.permissions?.view_requirementassignment ?? []).includes(folderId),
 		title: String(obj.name),
 		crumbs: [{ label: def.plural(), href: '/compliance-assessments' }, { label: String(obj.name) }]
 	};

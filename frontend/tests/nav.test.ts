@@ -32,6 +32,7 @@ describe('navData', () => {
 		);
 		expect(hrefs(admin)).toEqual([
 			'/analytics',
+			'/my-assignments',
 			'/folders',
 			'/perimeters',
 			'/users',
@@ -43,7 +44,7 @@ describe('navData', () => {
 
 	it('analyst sees only what it may view (exit gate)', () => {
 		const analyst = user(['Analyst'], ['view_folder', 'view_perimeter']);
-		expect(hrefs(analyst)).toEqual(['/analytics', '/folders', '/perimeters']);
+		expect(hrefs(analyst)).toEqual(['/analytics', '/my-assignments', '/folders', '/perimeters']);
 	});
 
 	it('a parent appears only with a visible child and links to it', () => {
@@ -75,15 +76,18 @@ describe('navData', () => {
 		expect(hrefs(user(['Reader'], ['view_perimeter']))).not.toContain('/compliance-assessments');
 	});
 
-	it('an auditee sees no group, only the footer', () => {
+	it('an auditee sees only My assignments and the footer', () => {
 		const auditee = user(['Auditee'], ['view_perimeter']);
 		expect(isAuditeeOnly(auditee)).toBe(true);
-		expect(visibleNav(auditee)).toEqual([]);
+		expect(hrefs(auditee)).toEqual(['/my-assignments']);
 		expect(visibleFooter(auditee).map((i) => i.href)).toEqual(['/settings', '/help']);
 	});
 
 	it('a permission with no folder does not count', () => {
-		expect(hrefs({ roles: ['Reader'], permissions: { view_perimeter: [] } })).toEqual(['/analytics']);
+		expect(hrefs({ roles: ['Reader'], permissions: { view_perimeter: [] } })).toEqual([
+			'/analytics',
+			'/my-assignments'
+		]);
 	});
 
 	it('marks the current page and the pages under it', () => {
