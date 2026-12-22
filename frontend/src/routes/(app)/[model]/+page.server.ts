@@ -53,7 +53,7 @@ export const load: PageServerLoad = async (event) => {
 	if (res.ok) rows = await readJson<Page<ApiObject>>(res);
 	else loadError = res.status === 403 ? m.error_403_body() : m.load_failed();
 
-	const canAdd = holdsAnywhere(user.permissions, `add_${def.model}`);
+	const canAdd = !def.noCreate && holdsAnywhere(user.permissions, `add_${def.model}`);
 	return {
 		urlModel: def.urlModel,
 		title: def.plural(),

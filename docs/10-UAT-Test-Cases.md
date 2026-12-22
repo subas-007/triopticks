@@ -83,7 +83,7 @@
 
 | ID | Title | Persona | Preconditions | Steps | Expected result | Pri | Trace |
 |---|---|---|---|---|---|---|---|
-| UAT-LIB-01 | Upload & load demo library | Admin | **FRESH** + admin | Libraries → Upload demo YAML → Load | Stored then loaded; objects counts shown (16 reqs, 10 RC, 6 threats, 1 matrix) | C | FR-LIB-01, 03, 11 |
+| UAT-LIB-01 | Load demo library | Admin | **FRESH** + admin | Libraries → Load the bundled *Demo Security Baseline* (listed as Bundled; see OQ-23) | Stored then loaded; objects counts shown (16 reqs, 10 RC, 6 threats, 1 matrix) | C | FR-LIB-01, 03, 11 |
 | UAT-LIB-02 | Malformed library rejected | Admin | — | Upload YAML with unknown top-level key | Clear error list; nothing stored | H | FR-LIB-01 |
 | UAT-LIB-03 | Unsafe YAML rejected | Admin | — | Upload YAML containing `!!python/object` | Rejected; nothing executed | C | FR-LIB-01, NFR-SEC |
 | UAT-LIB-04 | Duplicate / lower version | Admin | LIB-01 | Upload same file; then a version 0 copy | Both rejected with reason | H | FR-LIB-02 |

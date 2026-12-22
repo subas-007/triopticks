@@ -45,6 +45,8 @@ export interface FilterDef {
 	kind: 'choice' | 'fk' | 'bool';
 	choices?: string;
 	target?: UrlModel;
+	/** fk options from an endpoint that is not a registry resource (labels from `name`). */
+	endpoint?: string;
 }
 
 export interface ModelDef {
@@ -71,6 +73,16 @@ export interface ModelDef {
 	activation?: boolean;
 	/** User groups: the members table. */
 	members?: boolean;
+	/** Rows a library created are read-only, as in the API (FR-LIB-04, LG-05). */
+	libraryReadOnly?: boolean;
+	/** Objects that only come from libraries: no Add (frameworks, risk matrices). */
+	noCreate?: boolean;
+	/** The API names objects `ref_id - name` (referential objects' `__str__`). */
+	refName?: boolean;
+	/** Frameworks: the requirement tree. */
+	tree?: boolean;
+	/** Risk matrices: the probability × impact grid. */
+	matrix?: boolean;
 }
 
 const created: ColumnDef = {
@@ -80,6 +92,42 @@ const created: ColumnDef = {
 	sort: 'created_at'
 };
 const updated: ColumnDef = { field: 'updated_at', label: () => m.f_updated_at(), kind: 'date' };
+const refId: ColumnDef = { field: 'ref_id', label: () => m.f_ref_id(), sort: 'ref_id' };
+const nameCol: ColumnDef = { field: 'name', label: () => m.f_name(), sort: 'name' };
+const library: ColumnDef = { field: 'library', label: () => m.f_library(), kind: 'fk' };
+const libraryFilter: FilterDef = {
+	field: 'library',
+	label: () => m.f_library(),
+	kind: 'fk',
+	endpoint: 'loaded-libraries'
+};
+const domainFilter: FilterDef = { field: 'folder', label: () => m.f_folder(), kind: 'fk', target: 'folders' };
+/** Local reference controls and threats live in a domain (OQ-21). */
+const domainField: FieldDef = {
+	name: 'folder',
+	label: () => m.f_folder(),
+	kind: 'fk',
+	target: 'folders',
+	required: true,
+	optionsQuery: 'content_type=DO'
+};
+const referentialDetail: ColumnDef[] = [
+	{ field: 'ref_id', label: () => m.f_ref_id() },
+	{ field: 'name', label: () => m.f_name() },
+	{ field: 'description', label: () => m.f_description() },
+	{ field: 'annotation', label: () => m.f_annotation() },
+	{ field: 'urn', label: () => m.f_urn() },
+	{ field: 'provider', label: () => m.f_provider() },
+	{ field: 'library', label: () => m.f_library(), kind: 'fk' },
+	{ field: 'folder', label: () => m.f_folder(), kind: 'fk' }
+];
+const referentialFields: FieldDef[] = [
+	{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 255 },
+	{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+	{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+	{ name: 'annotation', label: () => m.f_annotation(), kind: 'textarea' },
+	domainField
+];
 
 export const URL_MODELS = [
 	'folders',
@@ -88,7 +136,11 @@ export const URL_MODELS = [
 	'user-groups',
 	'roles',
 	'role-assignments',
-	'filtering-labels'
+	'filtering-labels',
+	'frameworks',
+	'reference-controls',
+	'threats',
+	'risk-matrices'
 ] as const;
 
 export type UrlModel = (typeof URL_MODELS)[number];
@@ -344,6 +396,151 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		filters: [],
 		search: true,
 		defaultOrdering: 'label'
+	},
+	frameworks: {
+		urlModel: 'frameworks',
+		endpoint: 'frameworks',
+		model: 'framework',
+		singular: () => m.model_framework(),
+		plural: () => m.model_framework_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{ field: 'requirements_count', label: () => m.f_requirements_count() },
+			library
+		],
+		detail: [
+			...referentialDetail.filter((c) => c.field !== 'folder'),
+			{ field: 'min_score', label: () => m.f_min_score() },
+			{ field: 'max_score', label: () => m.f_max_score() },
+			{ field: 'requirements_count', label: () => m.f_requirements_count() }
+		],
+		fields: [],
+		filters: [libraryFilter],
+		search: true,
+		defaultOrdering: 'name',
+		libraryReadOnly: true,
+		noCreate: true,
+		refName: true,
+		tree: true
+	},
+	'reference-controls': {
+		urlModel: 'reference-controls',
+		endpoint: 'reference-controls',
+		model: 'referencecontrol',
+		singular: () => m.model_referencecontrol(),
+		plural: () => m.model_referencecontrol_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{
+				field: 'category',
+				label: () => m.f_category(),
+				kind: 'choice',
+				choices: 'reference-controls/category'
+			},
+			{
+				field: 'csf_function',
+				label: () => m.f_csf_function(),
+				kind: 'choice',
+				choices: 'reference-controls/csf_function'
+			},
+			library,
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' }
+		],
+		detail: [
+			...referentialDetail,
+			{
+				field: 'category',
+				label: () => m.f_category(),
+				kind: 'choice',
+				choices: 'reference-controls/category'
+			},
+			{
+				field: 'csf_function',
+				label: () => m.f_csf_function(),
+				kind: 'choice',
+				choices: 'reference-controls/csf_function'
+			},
+			{ field: 'typical_evidence', label: () => m.f_typical_evidence() },
+			created,
+			updated
+		],
+		fields: [
+			...referentialFields,
+			{
+				name: 'category',
+				label: () => m.f_category(),
+				kind: 'select',
+				choices: 'reference-controls/category'
+			},
+			{
+				name: 'csf_function',
+				label: () => m.f_csf_function(),
+				kind: 'select',
+				choices: 'reference-controls/csf_function'
+			},
+			{ name: 'typical_evidence', label: () => m.f_typical_evidence(), kind: 'textarea' }
+		],
+		filters: [
+			domainFilter,
+			libraryFilter,
+			{
+				field: 'category',
+				label: () => m.f_category(),
+				kind: 'choice',
+				choices: 'reference-controls/category'
+			},
+			{
+				field: 'csf_function',
+				label: () => m.f_csf_function(),
+				kind: 'choice',
+				choices: 'reference-controls/csf_function'
+			}
+		],
+		search: true,
+		defaultOrdering: 'ref_id',
+		libraryReadOnly: true,
+		refName: true
+	},
+	threats: {
+		urlModel: 'threats',
+		endpoint: 'threats',
+		model: 'threat',
+		singular: () => m.model_threat(),
+		plural: () => m.model_threat_plural(),
+		nameField: 'name',
+		columns: [refId, nameCol, library, { field: 'folder', label: () => m.f_folder(), kind: 'fk' }],
+		detail: [...referentialDetail, created, updated],
+		fields: referentialFields,
+		filters: [domainFilter, libraryFilter],
+		search: true,
+		defaultOrdering: 'ref_id',
+		libraryReadOnly: true,
+		refName: true
+	},
+	'risk-matrices': {
+		urlModel: 'risk-matrices',
+		endpoint: 'risk-matrices',
+		model: 'riskmatrix',
+		singular: () => m.model_riskmatrix(),
+		plural: () => m.model_riskmatrix_plural(),
+		nameField: 'name',
+		columns: [refId, nameCol, { field: 'is_enabled', label: () => m.f_is_enabled(), kind: 'bool' }, library],
+		detail: [
+			...referentialDetail.filter((c) => c.field !== 'folder'),
+			{ field: 'is_enabled', label: () => m.f_is_enabled(), kind: 'bool' }
+		],
+		fields: [],
+		filters: [libraryFilter],
+		search: true,
+		defaultOrdering: 'name',
+		libraryReadOnly: true,
+		noCreate: true,
+		refName: true,
+		matrix: true
 	}
 };
 
@@ -371,6 +568,7 @@ export function labelOf(def: ModelDef, obj: Record<string, unknown>): string {
 		const full = `${String(obj.first_name ?? '')} ${String(obj.last_name ?? '')}`.trim();
 		return full ? `${full} <${String(obj.email)}>` : String(obj.email ?? '');
 	}
+	if (def.refName && obj.ref_id) return `${String(obj.ref_id)} - ${String(obj.name ?? '')}`;
 	const value = obj[def.nameField];
 	if (value && typeof value === 'object' && 'str' in value) return String((value as { str: unknown }).str);
 	return String(value ?? obj.id ?? '');
@@ -388,6 +586,7 @@ export function rowCan(
 	permissions: Record<string, string[]> | undefined
 ): boolean {
 	if (def.builtinReadOnly && row.builtin) return false;
+	if (def.libraryReadOnly && row.library) return false;
 	const ids = permissions?.[`${verb}_${def.model}`];
 	if (!ids?.length) return false;
 	const folder = def.urlModel === 'folders' ? row.id : (row.folder as { id?: string } | undefined)?.id;

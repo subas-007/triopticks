@@ -8,11 +8,28 @@ describe('registry', () => {
 		const def = REGISTRY[key];
 		expect(def.urlModel).toBe(key);
 		expect(def.columns.length).toBeGreaterThan(0);
-		expect(def.fields.length).toBeGreaterThan(0);
+		// Library-only resources (frameworks, risk matrices) have no form: nothing is created in the UI.
+		if (def.noCreate) expect(def.fields).toEqual([]);
+		else expect(def.fields.length).toBeGreaterThan(0);
 		for (const f of def.fields) {
 			if (f.kind === 'fk' || f.kind === 'm2m') expect(getModel(f.target ?? '')).not.toBeNull();
 		}
 		expect(typeof def.singular()).toBe('string');
+	});
+
+	it('keeps library objects read-only and names referential objects like the API', () => {
+		const rc = REGISTRY['reference-controls'];
+		const perms = { change_referencecontrol: ['acme'], delete_referencecontrol: ['acme'] };
+		const local = { id: '1', ref_id: 'RC-1', name: 'Badge audit', folder: { id: 'acme' }, library: null };
+		const loaded = { ...local, library: { id: 'lib', str: 'Demo' } };
+		expect(rowCan(rc, local, 'change', perms)).toBe(true);
+		expect(rowCan(rc, loaded, 'change', perms)).toBe(false);
+		expect(rowCan(rc, loaded, 'delete', perms)).toBe(false);
+		expect(labelOf(rc, local)).toBe('RC-1 - Badge audit');
+		expect(labelOf(rc, { name: 'No ref' })).toBe('No ref');
+		expect(REGISTRY.frameworks.noCreate && REGISTRY['risk-matrices'].noCreate).toBe(true);
+		expect(rc.noCreate).toBeUndefined();
+		expect(rc.fields.find((f) => f.name === 'folder')?.optionsQuery).toBe('content_type=DO');
 	});
 
 	it('rejects unknown models', () => {

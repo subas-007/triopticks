@@ -33,7 +33,21 @@ export const NAV: NavGroup[] = [
 	{ id: 'compliance', label: () => m.nav_group_compliance(), items: [] },
 	{ id: 'risk', label: () => m.nav_group_risk(), items: [] },
 	{ id: 'controls', label: () => m.nav_group_controls(), items: [] },
-	{ id: 'catalog', label: () => m.nav_group_catalog(), items: [] },
+	{
+		id: 'catalog',
+		label: () => m.nav_group_catalog(),
+		items: [
+			{ href: '/libraries', label: () => m.nav_libraries(), model: 'storedlibrary' },
+			{ href: '/frameworks', label: () => m.model_framework_plural(), model: 'framework' },
+			{
+				href: '/reference-controls',
+				label: () => m.model_referencecontrol_plural(),
+				model: 'referencecontrol'
+			},
+			{ href: '/threats', label: () => m.model_threat_plural(), model: 'threat' },
+			{ href: '/risk-matrices', label: () => m.model_riskmatrix_plural(), model: 'riskmatrix' }
+		]
+	},
 	{
 		id: 'administration',
 		label: () => m.nav_group_administration(),

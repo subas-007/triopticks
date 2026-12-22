@@ -16,6 +16,10 @@
 		confirmByName = false,
 		action = '?/delete',
 		withCascade = true,
+		title,
+		body,
+		confirmLabel,
+		doneText,
 		ondeleted
 	}: {
 		open?: boolean;
@@ -26,11 +30,16 @@
 		action?: string;
 		/** false for objects with nothing beneath them (e.g. an access token). */
 		withCascade?: boolean;
+		/** Wording for an action that is not called Delete (Unload, Revoke). Defaults say Delete. */
+		title?: string;
+		body?: string;
+		confirmLabel?: string;
+		doneText?: string;
 		ondeleted?: () => void;
 	} = $props();
 
 	let cascade = $state<Record<string, number> | null>(null);
-	let failure = $state<string | null>(null);
+	let failure = $state<string | string[] | null>(null);
 	let typed = $state('');
 	let busy = $state(false);
 
@@ -68,7 +77,7 @@
 	);
 </script>
 
-<ModalFrame bind:open title={m.delete_title({ name })} description={m.delete_body()}>
+<ModalFrame bind:open title={title ?? m.delete_title({ name })} description={body ?? m.delete_body()}>
 	<form
 		method="POST"
 		{action}
@@ -79,12 +88,13 @@
 				busy = false;
 				if (result.type === 'success') {
 					open = false;
-					toast.success(m.deleted({ name }));
+					toast.success(doneText ?? m.deleted({ name }));
 					// A detail page leaves for the list; reloading it would only find the object gone.
 					if (ondeleted) ondeleted();
 					else await update();
 				} else if (result.type === 'failure') {
-					failure = String(result.data?.deleteError ?? m.non_field_error());
+					const reason = result.data?.deleteError;
+					failure = Array.isArray(reason) ? reason.map(String) : String(reason ?? m.non_field_error());
 				} else {
 					await update();
 				}
@@ -111,7 +121,9 @@
 		{/if}
 		<div class="flex justify-end gap-2">
 			<button type="button" class="btn-secondary" onclick={() => (open = false)}>{m.cancel()}</button>
-			<button type="submit" class="btn-danger" disabled={!canDelete}>{m.action_delete()}</button>
+			<button type="submit" class="btn-danger" disabled={!canDelete}>
+				{confirmLabel ?? m.action_delete()}
+			</button>
 		</div>
 	</form>
 </ModalFrame>

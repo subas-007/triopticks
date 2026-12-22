@@ -94,8 +94,14 @@ export async function loadFilterOptions(
 	const out: Record<string, Choice[]> = {};
 	await Promise.all(
 		def.filters
-			.filter((f) => f.kind === 'fk' && f.target)
+			.filter((f) => f.kind === 'fk' && (f.target || f.endpoint))
 			.map(async (f) => {
+				if (f.endpoint) {
+					const res = await api(event, `/${f.endpoint}/?limit=200`);
+					const page = res.ok ? await readJson<Page<ApiObject>>(res) : null;
+					out[f.field] = (page?.results ?? []).map((o) => ({ value: o.id, label: String(o.name ?? o.id) }));
+					return;
+				}
 				const target = getModel(f.target ?? '');
 				if (!target) return;
 				const res = await api(event, `/${target.endpoint}/?limit=200`);

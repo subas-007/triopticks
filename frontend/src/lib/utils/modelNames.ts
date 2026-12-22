@@ -9,7 +9,13 @@ const EXTRA: Record<string, () => string> = {
 	personalaccesstoken: () => m.tokens_title(),
 	'personal access tokens': () => m.tokens_title(),
 	globalsettings: () => m.settings_general(),
-	featureflags: () => m.settings_feature_flags()
+	featureflags: () => m.settings_feature_flags(),
+	storedlibrary: () => m.nav_libraries(),
+	'stored libraries': () => m.nav_libraries(),
+	loadedlibrary: () => m.model_loadedlibrary_plural(),
+	'loaded libraries': () => m.model_loadedlibrary_plural(),
+	requirementnode: () => m.model_requirementnode_plural(),
+	'requirement nodes': () => m.model_requirementnode_plural()
 };
 
 function key(name: string): string {

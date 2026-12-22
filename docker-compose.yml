@@ -46,6 +46,9 @@ services:
       PORT: "3000"
       # adapter-node derives url.origin from ORIGIN: the BFF Origin check (LG-22) compares against it.
       ORIGIN: ${APP_URL:-https://localhost:8443}
+      # Library uploads are up to 10 MB (FR-LIB-01); the headroom lets a larger file reach
+      # the page and get its error message. adapter-node's default body limit is 512 KB.
+      BODY_SIZE_LIMIT: 16M
     depends_on:
       backend: { condition: service_healthy }
     networks: [internal]

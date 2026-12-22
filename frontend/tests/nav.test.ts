@@ -53,6 +53,21 @@ describe('navData', () => {
 		expect(admin?.items[0]?.href).toBe('/user-groups');
 	});
 
+	it('lists the catalog in the docs/12 order for everyone who can view it', () => {
+		const reader = user(
+			['Reader'],
+			['view_storedlibrary', 'view_framework', 'view_referencecontrol', 'view_threat', 'view_riskmatrix']
+		);
+		const catalog = visibleNav(reader).find((g) => g.id === 'catalog');
+		expect(catalog?.items.map((i) => i.href)).toEqual([
+			'/libraries',
+			'/frameworks',
+			'/reference-controls',
+			'/threats',
+			'/risk-matrices'
+		]);
+	});
+
 	it('an auditee sees no group, only the footer', () => {
 		const auditee = user(['Auditee'], ['view_perimeter']);
 		expect(isAuditeeOnly(auditee)).toBe(true);

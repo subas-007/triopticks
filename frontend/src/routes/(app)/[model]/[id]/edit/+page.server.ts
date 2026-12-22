@@ -15,7 +15,13 @@ export const load: PageServerLoad = async (event) => {
 	if (!UUID.test(event.params.id)) error(404, m.error_404_title());
 	const obj = await getJson<ApiObject>(event, `/${def.endpoint}/${event.params.id}/`);
 	// LG-23: no edit form without the right; the API would refuse the save anyway.
-	if (!obj.permissions?.change || (def.builtinReadOnly && obj.builtin)) error(403, m.error_403_title());
+	if (
+		!obj.permissions?.change ||
+		(def.builtinReadOnly && obj.builtin) ||
+		(def.libraryReadOnly && obj.library)
+	) {
+		error(403, m.error_403_title());
+	}
 	const { values, refs } = toFormValues(def, obj);
 	const name = labelOf(def, obj);
 	return {

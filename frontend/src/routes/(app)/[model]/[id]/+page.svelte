@@ -7,6 +7,10 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import AutocompleteSelect from '#lib/components/fields/AutocompleteSelect.svelte';
+	import RequirementTree, { type TreeNode } from '#lib/components/RequirementTree.svelte';
+	import RiskMatrixGrid, { isDrawable, type MatrixDefinition } from '#lib/components/RiskMatrixGrid.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getModel, labelOf } from '#lib/utils/crud.ts';
 	import type { Ref } from '#lib/types.ts';
 
@@ -16,6 +20,15 @@
 	const isSelf = $derived(data.urlModel === 'users' && data.obj.id === data.user.id);
 	let toAdd = $state<string[]>([]);
 	const usersDef = getModel('users')!;
+	const treeNodes = $derived((data.tree?.children ?? []) as TreeNode[]);
+	const groupNames = $derived(
+		Object.fromEntries(
+			((data.obj.implementation_groups_definition as { ref_id: string; name: string }[] | null) ?? []).map(
+				(g) => [g.ref_id, g.name]
+			)
+		)
+	);
+	const matrix = $derived(data.obj.json_definition as MatrixDefinition | undefined);
 
 	const done = (text: string) => () => {
 		return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
@@ -43,6 +56,39 @@
 
 		{#if form?.actionError}
 			<ErrorBanner messages={form.actionError} />
+		{/if}
+
+		{#if def.tree}
+			<section aria-labelledby="tree-heading" class="card">
+				<h2 id="tree-heading" class="border-b border-border px-4 py-3 text-base font-semibold text-text">
+					{m.tree_title()}
+				</h2>
+				{#if data.treeError}
+					<div class="p-4">
+						<ErrorBanner
+							messages={data.treeError}
+							onretry={() => goto(page.url.href, { refreshAll: true })}
+						/>
+					</div>
+				{:else if treeNodes.length}
+					<RequirementTree nodes={treeNodes} groups={groupNames} />
+				{:else}
+					<EmptyState title={m.empty_title({ name: m.tree_title().toLowerCase() })} body={m.tree_empty()} />
+				{/if}
+			</section>
+		{/if}
+
+		{#if def.matrix}
+			<section aria-labelledby="matrix-heading" class="card">
+				<h2 id="matrix-heading" class="border-b border-border px-4 py-3 text-base font-semibold text-text">
+					{m.matrix_title()}
+				</h2>
+				{#if isDrawable(matrix)}
+					<div class="pt-3"><RiskMatrixGrid definition={matrix} /></div>
+				{:else}
+					<p class="p-4 text-sm text-text-muted">{m.matrix_invalid()}</p>
+				{/if}
+			</section>
 		{/if}
 
 		{#if def.members}

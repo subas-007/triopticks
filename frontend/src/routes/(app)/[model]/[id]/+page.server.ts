@@ -16,10 +16,20 @@ export const load: PageServerLoad = async (event) => {
 		loadChoices(event, def)
 	]);
 	const name = labelOf(def, obj);
+	// Frameworks show their requirement tree (FR-LIB-09); a failure leaves the rest of the page usable.
+	let tree: { children: unknown[] } | null = null;
+	let treeError: string | null = null;
+	if (def.tree) {
+		const res = await api(event, `/${def.endpoint}/${event.params.id}/tree/`);
+		if (res.ok) tree = await readJson<{ children: unknown[] }>(res);
+		else treeError = m.load_failed();
+	}
 	return {
 		urlModel: def.urlModel,
 		obj,
 		choices,
+		tree,
+		treeError,
 		title: name,
 		crumbs: [{ label: def.plural(), href: `/${def.urlModel}` }, { label: name }]
 	};

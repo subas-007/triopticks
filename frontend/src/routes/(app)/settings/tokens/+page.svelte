@@ -143,5 +143,9 @@
 		name={revoking.name}
 		action="?/revoke"
 		withCascade={false}
+		title={m.token_revoke_title({ name: revoking.name })}
+		body={m.token_revoke_body()}
+		confirmLabel={m.token_revoke()}
+		doneText={m.token_revoked()}
 	/>
 {/if}
