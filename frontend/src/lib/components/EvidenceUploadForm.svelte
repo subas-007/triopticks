@@ -23,7 +23,8 @@
 		errors = null,
 		submitLabel,
 		onuploaded,
-		oncancel
+		oncancel,
+		invalidate = true
 	}: {
 		action: string;
 		withName?: boolean;
@@ -32,6 +33,8 @@
 		onuploaded?: (saved: { id: string; str: string }) => void;
 		/** In a dialog: shows Cancel beside the submit button, as the other dialogs do. */
 		oncancel?: () => void;
+		/** Reload the page after an upload; off where the page holds unsaved answers. */
+		invalidate?: boolean;
 	} = $props();
 
 	let files = $state<FileList | null>(null);
@@ -60,7 +63,7 @@
 				const saved = (result.data ?? {}) as { id?: string; str?: string };
 				onuploaded?.({ id: String(saved.id ?? ''), str: String(saved.str ?? '') });
 			}
-			await update({ reset: result.type === 'success' });
+			await update({ reset: result.type === 'success', invalidateAll: invalidate });
 		};
 	})}
 >

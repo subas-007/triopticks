@@ -35,7 +35,9 @@
 		validators: zod4Client(gapSchema),
 		dataType: 'form',
 		resetForm: true,
-		invalidateAll: true,
+		// The page's own form may hold unsaved answers (the gap's result): keep them. The page
+		// links the new control itself through onsaved.
+		invalidateAll: false,
 		onUpdated({ form: f }) {
 			const msg = f.message as GapMessage | undefined;
 			if (f.valid && msg?.type === 'success') {

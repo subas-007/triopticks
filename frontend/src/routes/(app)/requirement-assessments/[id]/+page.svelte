@@ -318,6 +318,7 @@
 			submitLabel={m.evidence_upload_submit()}
 			onuploaded={onUploaded}
 			oncancel={() => (uploadOpen = false)}
+			invalidate={false}
 		/>
 	</ModalFrame>
 {/if}
