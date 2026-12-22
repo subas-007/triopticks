@@ -50,17 +50,17 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 ### Phase 1 — Foundation (S1–S2)
 | WBS | Slice | Key requirements | Tests |
 |---|---|---|---|
-| 1.1 | Repo layout §4.2, env settings, structlog redaction, secret-key check | NFR-SEC-04 | AT-SEC-SETTINGS |
-| 1.2 | Docker Compose, Caddy, hardened containers, Makefile, health/build | FR-PLT-01, NFR-SEC-03/05 | AT-PLT-HEALTH, AT-SEC-HEADERS |
-| 1.3 | Folder + closure, Perimeter, User (Argon2), Group, Role, RoleAssignment, PAT; builtin roles/groups seeding | FR-IAM-01…09 | AT-IAM-FOLDER, AT-IAM-GROUPS |
-| 1.4 | **Resolver `iam/rbac.py`** + BaseModelViewSet + RBACPermissions + scope-field startup check | FR-IAM-10…17 | **AT-IAM-ORACLE**, AT-IAM-ROLEMATRIX, AT-IAM-SCOPEFIELD |
-| 1.5 | Auth endpoints: login (throttle), logout, current-user, first-run, change-password, PATs | FR-AUTH-01…12 | AT-AUTH-* |
-| 1.6 | SvelteKit: hooks, login/logout/first-run pages, fe-api proxy with Origin check | FR-AUTH-04/05, FR-UI-05 | AT-FE-HOOKS, AT-FE-PROXY-CSRF |
-| 1.7 | Shell: sidebar navData, top bar, domain switcher, theme, Paraglide en + fr stub, error pages | FR-UI-01/02/06 | AT-FE-NAV, AT-FE-I18N |
-| 1.8 | Generic CRUD: crud.ts registry, ModelTable, DetailView, ModelForm, modals, cascade-info, choice endpoints, CSV export | FR-UI-03, FR-PLT-06…08 | AT-FE-CRUD, AT-API-CHOICES |
-| 1.9 | IAM screens via generic CRUD; group members action; deactivate user | FR-IAM-05/07 | E2E-1 (partial) |
-| 1.10 | Filtering labels, global settings, feature flags, audit log endpoint, ref_id generator | FR-PLT-02…04, 09 | AT-PLT-* |
-| 1.11 | OpenAPI + `docs/api.md` auth & errors | FR-PLT-05 | AT-API-SCHEMA |
+| 1.1 | **Done 2026-12-22**: Repo layout §4.2, env settings, structlog redaction, secret-key check | NFR-SEC-04 | AT-SEC-SETTINGS |
+| 1.2 | **Done 2026-12-22**: Docker Compose, Caddy, hardened containers, Makefile, health/build | FR-PLT-01, NFR-SEC-03/05 | AT-PLT-HEALTH, AT-SEC-HEADERS |
+| 1.3 | **Done 2026-12-22**: Folder + closure, Perimeter, User (Argon2), Group, Role, RoleAssignment, PAT; builtin roles/groups seeding | FR-IAM-01…09 | AT-IAM-FOLDER, AT-IAM-GROUPS |
+| 1.4 | **Done 2026-12-22**: **Resolver `iam/rbac.py`** + BaseModelViewSet + RBACPermissions + scope-field startup check | FR-IAM-10…17 | **AT-IAM-ORACLE**, AT-IAM-ROLEMATRIX, AT-IAM-SCOPEFIELD |
+| 1.5 | **Done 2026-12-22**: Auth endpoints: login (throttle), logout, current-user, first-run, change-password, PATs | FR-AUTH-01…12 | AT-AUTH-* |
+| 1.6 | **Done 2026-12-22**: SvelteKit: hooks, login/logout/first-run pages, fe-api proxy with Origin check | FR-AUTH-04/05, FR-UI-05 | AT-FE-HOOKS, AT-FE-PROXY-CSRF |
+| 1.7 | **Done 2026-12-22**: Shell: sidebar navData, top bar, domain switcher, theme, Paraglide en + fr stub, error pages | FR-UI-01/02/06 | AT-FE-NAV, AT-FE-I18N |
+| 1.8 | **Done 2026-12-22**: Generic CRUD: crud.ts registry, ModelTable, DetailView, ModelForm, modals, cascade-info, choice endpoints, CSV export | FR-UI-03, FR-PLT-06…08 | AT-FE-CRUD, AT-API-CHOICES |
+| 1.9 | **Done 2026-12-22** (E2E-1 by script, Playwright pending): IAM screens via generic CRUD; group members action; deactivate user | FR-IAM-05/07 | E2E-1 (partial) |
+| 1.10 | **Done 2026-12-22**: Filtering labels, global settings, feature flags, audit log endpoint, ref_id generator | FR-PLT-02…04, 09 | AT-PLT-* |
+| 1.11 | **Done 2026-12-22**: OpenAPI + `docs/api.md` auth & errors | FR-PLT-05 | AT-API-SCHEMA |
 
 ### Phase 2 — Libraries & compliance (S3–S5)
 | WBS | Slice | Key requirements | Tests |
