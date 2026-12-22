@@ -18,8 +18,8 @@ db:  ## start postgres only (published on 127.0.0.1:5432 for local dev)
 migrate: db  ## needs postgres: a fresh clone runs `make setup migrate up`
 	cd backend && set -a && . ../.env && set +a && $(DEV_ENV) uv run python manage.py migrate
 
-seed:  ## demo data (available from Phase 3, WBS 3.6)
-	cd backend && set -a && . ../.env && set +a && $(DEV_ENV) uv run python manage.py seed_demo --reset
+seed:  ## demo data: two "Demo –" domains, needs DEMO_DATA_ENABLED and DEMO_PASSWORD
+	$(COMPOSE) exec backend python manage.py seed_demo --reset
 
 dev:  ## backend :8000 + frontend :5173
 	cd backend && set -a && . ../.env && set +a && $(DEV_ENV) uv run python manage.py runserver 8000 & \
@@ -33,8 +33,8 @@ test-backend:
 test-frontend:
 	cd frontend && pnpm run test:unit -- --run
 
-e2e:
-	$(COMPOSE) up -d --build && cd frontend && pnpm exec playwright test
+e2e:  ## E2E flows 1-6 + axe; needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD
+	E2E_CLOCK_ENABLED=True $(COMPOSE) up -d --build --wait && cd frontend && pnpm exec playwright test
 
 up:  ## full stack behind Caddy on https://localhost:8443
 	$(COMPOSE) up -d --build

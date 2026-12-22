@@ -77,23 +77,23 @@
 						oninput={sync}
 						aria-invalid={invalid || undefined}
 					/>
-					<label class="flex items-center gap-1 text-sm text-text">
+					<label class="flex items-center gap-2 text-sm font-medium text-text">
 						<input
 							type="checkbox"
 							class="size-4 rounded-sm border-border-input accent-primary"
 							bind:checked={row.is_cve}
 							onchange={sync}
 						/>
-						{m.ref_is_cve()}
+						{m.ref_is_cve()}<span class="sr-only"> {index + 1}</span>
 					</label>
-					<label class="flex items-center gap-1 text-sm text-text">
+					<label class="flex items-center gap-2 text-sm font-medium text-text">
 						<input
 							type="checkbox"
 							class="size-4 rounded-sm border-border-input accent-primary"
 							bind:checked={row.is_kev}
 							onchange={sync}
 						/>
-						{m.ref_is_kev()}
+						{m.ref_is_kev()}<span class="sr-only"> {index + 1}</span>
 					</label>
 					<button
 						type="button"

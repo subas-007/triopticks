@@ -81,14 +81,16 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 ### Phase 3 — Assets, risk, analytics (S6–S7)
 | WBS | Slice | Key requirements | Tests |
 |---|---|---|---|
-| 3.1 | Assets: hierarchy, cycle check, objectives + inheritance, DRO, display scale | FR-AST-01…05 | AT-AST-* |
-| 3.2 | RiskAssessment, RiskScenario, level computation, warning, matrix endpoint, CSV | FR-RSK-01…05 | AT-RSK-* |
-| 3.3 | Risk assessment page (heatmaps, click-filter, legend) + scenario editor (live preview) | FR-UI-04 | AT-FE-RISKPREVIEW, E2E-4 |
-| 3.4 | Scenario gap → control; vulnerabilities; threats screens | FR-RSK-06/07 | AT-RSK-GAP2CTL, AT-RSK-VULN |
-| 3.5 | Analytics endpoint + dashboard with drill-down links | FR-RPT-01/02 | AT-RPT-SCOPED-NUMBERS |
-| 3.6 | `seed_demo --reset` complete + demo-data endpoint + first-run wizard | FR-PLT-10 | AT-SEED-IDEMPOTENT, E2E-1 |
-| 3.7 | a11y pass (light/dark), responsive pass, empty/loading/error states audit | NFR-A11Y-01/02, NFR-UX-* | AT-A11Y-AXE |
-| 3.8 | DoD checklist, README timing run, NOTICE/LICENSE | SC-01, SC-16 | UAT-OPS-01 |
+| 3.1 | **Done 2026-12-23** (objective values in the configured display scale; recovery objectives entered in hours): Assets: hierarchy, cycle check, objectives + inheritance, DRO, display scale | FR-AST-01…05 | AT-AST-* |
+| 3.2 | **Done 2026-12-23** (levels computed on save, checked against the 30-row LG-20 fixture shared with the browser preview): RiskAssessment, RiskScenario, level computation, warning, matrix endpoint, CSV | FR-RSK-01…05 | AT-RSK-* |
+| 3.3 | **Done 2026-12-23** (E2E-4 green): Risk assessment page (heatmaps, click-filter, legend) + scenario editor (live preview) | FR-UI-04 | AT-FE-RISKPREVIEW, E2E-4 |
+| 3.4 | **Done 2026-12-23** (threat screens shipped with the Phase 2 catalog): Scenario gap → control; vulnerabilities; threats screens | FR-RSK-06/07 | AT-RSK-GAP2CTL, AT-RSK-VULN |
+| 3.5 | **Done 2026-12-23** (every card links to its filtered list; numbers asserted for an analyst and a reader): Analytics endpoint + dashboard with drill-down links | FR-RPT-01/02 | AT-RPT-SCOPED-NUMBERS |
+| 3.6 | **Done 2026-12-23** (E2E-1 green; first run step 3 loads demo data): `seed_demo --reset` complete + demo-data endpoint + first-run wizard | FR-PLT-10 | AT-SEED-IDEMPOTENT, E2E-1 |
+| 3.7 | **Done 2026-12-23** (axe WCAG 2.1 AA: 0 violations on 20 screens, light and dark, in CI; the new pages and the lists spot-checked at 360 and 768 px, which found and fixed a sideways scroll on every list): a11y pass (light/dark), responsive pass, empty/loading/error states audit | NFR-A11Y-01/02, NFR-UX-* | AT-A11Y-AXE |
+| 3.8 | **Done 2026-12-23** except the project LICENSE, which is the owner’s decision (NOTICE.md written; README rewritten): DoD checklist, README timing run, NOTICE/LICENSE | SC-01, SC-16 | UAT-OPS-01 |
+
+**Gate G3 passed 2026-12-23** (see CHANGELOG; LICENSE and the clean-host timing run remain, OQ-24 and UAT 4.1).
 
 ### Acceptance
 | WBS | Task | Output |

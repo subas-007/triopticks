@@ -546,5 +546,6 @@
 	"dashboard_due": "Due {date}",
 	"f_risk_assessment": "Risk assessment",
 	"f_risk_matrix": "Risk matrix",
-	"rs_summary": "Scenario"
+	"rs_summary": "Scenario",
+	"dashboard_no_requirements": "Requirement results appear once an audit has selected requirements."
 }

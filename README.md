@@ -1,5 +1,68 @@
 # Triopticks
 
-Self-hosted, API-first governance, risk and compliance (GRC) platform.
+Self-hosted, API-first governance, risk and compliance (GRC) platform: domains and roles, framework
+libraries, audits with assignments and evidence, applied controls, assets, risk assessments with
+heatmaps, and a dashboard of what needs attention.
 
-**Status:** pre-development. The engineering artifact pack is in [`docs/`](docs/00-INDEX.md); no application code yet. Phase 0 (readiness) report: [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+**Status:** release 1 in progress. Phases 1–3 are done; see [`docs/CHANGELOG.md`](docs/CHANGELOG.md).
+The engineering documents are in [`docs/`](docs/00-INDEX.md) and the API reference in
+[`docs/api.md`](docs/api.md).
+
+## Run it (about 10 minutes)
+
+You need Docker with Compose v2, `make`, and for development also Python 3.14 with
+[uv](https://docs.astral.sh/uv/) and Node 24+ with pnpm.
+
+```sh
+git clone https://github.com/subas-007/triopticks.git && cd triopticks
+cp .env.example .env        # then replace every change-me (make setup does it and installs dependencies)
+make up                     # PostgreSQL, API, web app and Caddy on https://localhost:8443
+```
+
+Open <https://localhost:8443>. Your browser warns about the certificate: Caddy issues a local one
+(`tls internal`). The first visit opens **First run**:
+
+1. create the administrator;
+2. create the first domain and perimeter;
+3. **Load demo data** (or skip it).
+
+Instead of step 1 you can set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before `make up`.
+
+Demo data can also be loaded or reset from the command line: `make seed`. It needs
+`DEMO_DATA_ENABLED=True` and a `DEMO_PASSWORD`, which is the password of the five demo users
+(`manager@demo.local`, `analyst@demo.local`, …). Demo data lives in its own **Demo –** domains;
+reloading replaces it and leaves everything else alone.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make setup` | install backend and frontend dependencies; create `.env` with a fresh secret key |
+| `make up` / `make down` / `make logs` | full stack behind Caddy on https://localhost:8443 |
+| `make seed` | load or reset the demo data in the running stack |
+| `make db` / `make migrate` | PostgreSQL only (port 5432 on localhost), then migrations, for local development |
+| `make dev` | API on :8000 and the web app with hot reload on :5173 (after `make db migrate`) |
+| `make test` | backend tests with the coverage gate, then frontend unit tests |
+| `make e2e` | the Playwright flows E2E-1…6 and the axe accessibility suite against the stack; set `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` to an administrator |
+| `make lint` | ruff, mypy, prettier, eslint, svelte-check |
+| `make schema` | export and validate the OpenAPI schema to `docs/openapi.yaml` |
+
+## Layout
+
+```
+backend/    Django 6 + DRF API: iam (users, domains, roles), library, core (audits, controls,
+            evidence, assets, risk, analytics), global_settings
+frontend/   SvelteKit web app; the browser talks only to it, and it proxies the API (/fe-api)
+docs/       specification pack, ADRs, API reference, changelog
+```
+
+## Configuration
+
+Every setting is in `.env` (see `.env.example`). Production checklist: `DJANGO_DEBUG=False`
+(the default), a long random `DJANGO_SECRET_KEY`, real `POSTGRES_PASSWORD`, `APP_URL`/`ORIGIN` and
+`CADDY_SITE` set to the public host name, `DEMO_DATA_ENABLED=False`. `E2E_CLOCK_ENABLED` must stay
+off outside test stacks.
+
+## Licence
+
+See [`NOTICE.md`](NOTICE.md). The project licence is not yet chosen by its owner.

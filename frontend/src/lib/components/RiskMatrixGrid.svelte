@@ -48,7 +48,7 @@
 {/snippet}
 
 <div class="flex flex-col gap-6">
-	<div class="overflow-x-auto">
+	<div class="relative overflow-x-auto">
 		<table class="w-full text-left text-sm">
 			<caption class="px-4 pb-3 text-left text-text-muted">{m.matrix_caption()}</caption>
 			<thead class="border-b border-border bg-page text-text-muted">

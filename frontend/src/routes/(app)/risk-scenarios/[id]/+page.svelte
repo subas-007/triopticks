@@ -187,7 +187,7 @@
 			<h2 id="rating-heading" class="text-base font-semibold text-text">{m.rs_rating_title()}</h2>
 			<p class="mt-1 mb-4 text-sm text-text-muted">{m.ra_heatmap_note()}</p>
 			{#if !definition}
-				<ErrorBanner messages={m.matrix_invalid()} />
+				<p class="text-sm text-text-muted">{m.matrix_invalid()}</p>
 			{:else}
 				<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
 					{#each STAGES as stage (stage)}
@@ -312,7 +312,7 @@
 		</section>
 
 		{#if canChange}
-			<div class="flex justify-end gap-2">
+			<div class="flex justify-end gap-2 pt-2">
 				<a class="btn-secondary" href="/risk-assessments/{data.assessment.id}">{m.cancel()}</a>
 				<button type="submit" class="btn-primary" disabled={$submitting}>
 					{$submitting ? m.saving() : m.save()}

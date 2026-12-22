@@ -4,6 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import AuditMetrics from '#lib/components/AuditMetrics.svelte';
 	import CountBars, { type CountBar } from '#lib/components/CountBars.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorBanner from '#lib/components/ErrorBanner.svelte';
 	import RiskHeatmap from '#lib/components/RiskHeatmap.svelte';
 	import RiskLevelChip from '#lib/components/RiskLevelChip.svelte';
@@ -52,8 +53,8 @@
 </script>
 
 <div class="flex flex-col gap-6">
-	<section class="card p-6">
-		<h2 class="text-lg font-semibold text-text">
+	<section aria-labelledby="welcome-heading" class="card p-6">
+		<h2 id="welcome-heading" class="text-base font-semibold text-text">
 			{m.dashboard_welcome({ name: data.user.first_name || data.user.email })}
 		</h2>
 		<p class="mt-1 text-sm text-text-muted">
@@ -101,7 +102,10 @@
 					{m.dashboard_requirements()}
 				</h2>
 				{#if requirementFigures.assessable_count === 0}
-					<p class="p-4 text-sm text-text-muted">{m.dashboard_no_audits()}</p>
+					<EmptyState
+						title={m.empty_title({ name: m.dashboard_requirements().toLowerCase() })}
+						body={m.dashboard_no_requirements()}
+					/>
 				{:else}
 					<AuditMetrics figures={requirementFigures} results={data.choices.results} withScore={false} />
 				{/if}
@@ -117,7 +121,10 @@
 					</a>
 				</div>
 				{#if o.audits.count === 0}
-					<p class="p-4 text-sm text-text-muted">{m.dashboard_no_audits()}</p>
+					<EmptyState
+						title={m.empty_title({ name: m.model_complianceassessment_plural().toLowerCase() })}
+						body={m.dashboard_no_audits()}
+					/>
 				{:else}
 					<div class="flex flex-col gap-4 p-4">
 						<p class="text-sm text-text">
@@ -125,7 +132,7 @@
 						</p>
 						<CountBars label={m.f_status()} bars={bars(o.audits.by_status, data.choices.auditStatus)} />
 					</div>
-					<div class="overflow-x-auto border-t border-border">
+					<div class="relative overflow-x-auto border-t border-border">
 						<table class="w-full text-left text-sm">
 							<caption class="sr-only">{m.dashboard_recent_audits()}</caption>
 							<thead class="border-b border-border bg-page text-text-muted">
@@ -167,7 +174,10 @@
 					<a class="link text-sm" href="/risk-scenarios">{m.dashboard_view_all({ count: o.risks.count })}</a>
 				</div>
 				{#if o.risks.count === 0}
-					<p class="p-4 text-sm text-text-muted">{m.dashboard_no_risks()}</p>
+					<EmptyState
+						title={m.empty_title({ name: m.model_riskscenario_plural().toLowerCase() })}
+						body={m.dashboard_no_risks()}
+					/>
 				{:else}
 					<div class="flex flex-col gap-6 p-4">
 						{#each o.risks.by_current_level as block (block.risk_matrix.id)}
@@ -201,7 +211,10 @@
 					{/if}
 				</div>
 				{#if o.risks.high.count === 0}
-					<p class="p-4 text-sm text-text-muted">{m.dashboard_no_high_risks()}</p>
+					<EmptyState
+						title={m.empty_title({ name: m.dashboard_high_risks().toLowerCase() })}
+						body={m.dashboard_no_high_risks()}
+					/>
 				{:else}
 					<ul>
 						{#each o.risks.high.items as item (item.id)}
@@ -245,7 +258,10 @@
 					{m.dashboard_overdue_controls()}
 				</h2>
 				{#if o.controls.overdue.count === 0}
-					<p class="p-4 text-sm text-text-muted">{m.dashboard_no_overdue()}</p>
+					<EmptyState
+						title={m.empty_title({ name: m.dashboard_overdue_controls().toLowerCase() })}
+						body={m.dashboard_no_overdue()}
+					/>
 				{:else}
 					<ul>
 						{#each o.controls.overdue.items as item (item.id)}

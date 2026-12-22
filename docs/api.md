@@ -154,6 +154,21 @@ An assignment gives one or more users a set of requirement assessments from one 
 - `GET /<id>/events/` is the history; `GET mine/` lists the caller's assignments, those needing work first (changes requested, then in progress, submitted, closed). The detail response carries `actions`, the transitions the caller may run now.
 - **Assignees** see an assignment once it is started. While it is `in_progress` or `changes_requested` they may change only `result`, `score`, `observation`, `status`, `evidences` and `applied_controls` on its requirements (other fields: 403), upload evidence to them, and add revisions to evidence linked to them. Outside those states they can read but not write.
 
+## 3b. Resources (Phase 3: assets, risk, analytics)
+
+| Resource | Path | Notes |
+|---|---|---|
+| Assets | `/api/assets/` | `type` `PR` (primary) or `SP` (supporting). Only supporting assets have `parent_assets`, and a cycle is refused. `security_objectives` = `{"objectives": {"confidentiality": {"value": 0-4, "is_enabled": true}, …}}`, set on primary assets only. A supporting asset's `effective_security_objectives` is the highest value over the primary assets it supports. `disaster_recovery_objectives` = `{"objectives": {"rpo"\|"rto"\|"mtd": {"value": seconds}}}` with RPO ≤ RTO ≤ MTD. `child_assets` is read-only |
+| Objective scale | `GET /api/assets/security_objective_values/` | The five stored values 0–4, each labelled in the configured display scale (`security_objective_scale` in global settings: `0-3`, `1-4`, `0-4`, `1-5`, `FIPS-199`) |
+| Vulnerabilities | `/api/vulnerabilities/` | `references`: up to 50 `{"ref_id", "reference_link", "is_cve", "is_kev"}`. A CVE id must look like `CVE-2026-12345` |
+| Risk assessments | `/api/risk-assessments/` | `risk_matrix` is fixed at creation. `POST /<id>/lock/`, `/unlock/`. `GET /<id>/matrix/` returns the definition and, for every cell, its level and the ids of the scenarios rated there at their current and residual level (plus the unrated ones). `GET /<id>/export/csv/` exports one row per scenario |
+| Risk scenarios | `/api/risk-scenarios/` | The domain comes from the assessment. Each of `inherent`, `current` and `residual` has `_proba` and `_impact`. Use `-1` for not rated, otherwise a value in the matrix's range. Levels are computed on save (`level = grid[probability][impact]`) and returned as ids (`*_level`) and as named items (`risk_levels.<stage>` with `levels_count`). `warnings` lists `residual_above_current`; it never blocks the save. `POST /<id>/create-applied-control/` links the new control as an additional control. Filter `high=true` gives the scenarios at or above their assessment's tolerance (LG-21) |
+| Dashboard | `GET /api/analytics/overview/?folder=<domain>` | Everything the caller may view, optionally inside one domain and its subdomains (a domain the caller cannot view is `400`). It has these blocks: audits, requirement results, controls (by status, overdue, due in 30 days), risks (per matrix: level counts and cells; high risks; by treatment), evidence (expired, expiring in 30 days), and the caller's open assignments. Each count has a filtered list: `/api/applied-controls/?overdue=true` or `?upcoming=true`, `/api/risk-scenarios/?high=true`, `/api/evidences/?expired=true` or `?expiring=true` |
+| Demo data | `GET`/`POST /api/settings/demo-data/` | Administrators only. `GET` returns `{"enabled", "loaded"}`. `POST` replaces earlier demo data (it lives in the *Demo –* domains) and returns the counts (`201`). It is `403` unless `DEMO_DATA_ENABLED`; command-line equivalent: `manage.py seed_demo --reset` |
+| Test clock | `GET`/`POST /api/settings/clock/` | Test stacks only (`E2E_CLOCK_ENABLED`, ADR-0006). Otherwise `404`. Administrators set `{"offset_days": -3650…3650}` |
+
+Writes on a scenario are refused with `403 {"detail": "Risk assessment is locked."}` while its assessment is locked.
+
 ## 4. List conventions (FR-PLT-06…08)
 
 - **Paging:** `?limit=&offset=`. The default limit is 50 and the maximum is 500. Responses look like `{"count", "next", "previous", "results"}`.

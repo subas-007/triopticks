@@ -36,7 +36,7 @@
 
 <!-- A scrollable region is reachable by keyboard (it may be wider than its card on small screens). -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="overflow-x-auto" role="region" aria-label={caption} tabindex="0">
+<div class="relative overflow-x-auto" role="region" aria-label={caption} tabindex="0">
 	<table class="w-full text-left text-sm">
 		<caption class="px-4 pb-3 text-left text-text-muted">{caption}</caption>
 		<thead class="border-b border-border bg-page text-text-muted">

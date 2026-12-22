@@ -1,5 +1,65 @@
 # Changelog
 
+## Phase 3 — Assets, risk, analytics — 2026-12-23
+
+Branch `phase-1-foundation`: ba968a9 (3.1, 3.2, 3.4 API), 706c7eb (3.5, 3.6 API), d608674 (3.1–3.4 UI), 28c6df2 (3.5–3.7: dashboard, E2E, a11y), and this report (3.7 responsive fix, 3.8 docs).
+
+**Done**
+- 3.1 Assets: primary/supporting types, parent links with a cycle check, security objectives on primary assets, inherited by supporting assets as the highest value over their primary assets. Recovery objectives (RPO ≤ RTO ≤ MTD). Objective values are shown in the scale chosen in Settings (`0-3`, `1-4`, `0-4`, `1-5`, FIPS 199).
+- 3.2 Risk assessments and scenarios. The matrix is fixed per assessment. Levels are computed on save as `grid[probability][impact]`, and the residual-above-current warning never blocks. Lock/unlock, the matrix endpoint and the scenario CSV are in place. The API and the browser preview are both checked against one shared 30-row fixture.
+- 3.3 Risk assessment page: current and residual heatmaps, where a cell filters the scenario list; the legend says levels are qualitative. Scenario editor: inherent, current and residual side by side with live level chips, the residual warning, existing and additional controls, Ctrl/Cmd+S and an unsaved-changes guard.
+- 3.4 Scenario gap → control (shared `GapControlModal`). Vulnerabilities with CVE/KEV references (row editor). Assets and vulnerabilities are in the sidebar per docs/12.
+- 3.5 `GET /api/analytics/overview/` and the dashboard. The tiles (overdue controls, controls due within 30 days, high risks, expired evidence, evidence expiring within 30 days, my open assignments) each open their filtered list. The dashboard also shows requirement results, audits, current-level heatmaps, high risks, scenarios by treatment and controls by status.
+- 3.6 `seed_demo --reset`, the demo-data endpoint, and first-run step 3 *Load demo data*. Demo data lives in two *Demo –* domains with five `@demo.local` users.
+- 3.7 axe WCAG 2.1 A/AA suite on 20 screens, in light and dark: 0 violations, and it runs in CI. Fixes: heatmap cells and the account menu are named after their visible text, scrollable heatmaps are focusable regions, and a link inside a sentence is underlined. A responsive check at 360 and 768 px found every list scrolling sideways on phones (screen-reader-only table labels escaped their scroll box). Fixed for all tables.
+- 3.8 README rewritten (clone → running app with demo data; every `make` command). `NOTICE.md` written. `make seed` runs in the stack, and `make e2e` turns on the test clock.
+- E2E flows 1–6 all run in CI. The `e2e` job turns on `E2E_CLOCK_ENABLED` for its stack only, and compose defaults it to off.
+- [`docs/api.md`](api.md) §3b covers the Phase 3 resources.
+
+**Decided without asking (please review)**
+1. Vulnerabilities use the same role-matrix row as assets.
+2. Display scales map the stored values 0–4 to labels: `0-3` → 0,1,2,3,3; `1-4` → 1,2,3,4,4; `0-4` → 0…4; `1-5` → 1…5; `FIPS-199` → low, low, moderate, high, high.
+3. Risk chips and heatmap cells take the theme's Low…Critical colour pairs by each level's position on its own matrix. The level name is always shown.
+4. `?folder=` on the analytics endpoint for a domain the caller can't view is `400`, not an empty result.
+5. Demo data is marked by the label `demo` and the *Demo –* domain names. Reloading deletes only that.
+6. The dashboard always groups risk levels per matrix, even when there is only one.
+7. `child_assets` is read-only. Parents are set on the supporting asset.
+8. Turning a primary asset into a supporting one clears its objectives. Turning a supporting asset into a primary one clears its parents.
+9. Scenario reference ids (`R-n`) count per domain, like the other reference ids.
+10. The dashboard follows the domain chosen in the top bar, like every list.
+11. New shared pieces: `RiskLevelChip`, `RiskHeatmap`, `CountBars` (one-hue bar list, values in text), `ReferencesField`. `CreateModal` gained `refs` and `onsaved`, and `AuditMetrics` gained `withScore`. The registry gained `showIf`, `shape` (objective/hours) and the column kinds `objectives`, `duration`, `references` and `risk`.
+12. Evidence moved from *Controls & assets* to *Compliance* (docs/12). docs/12's *Assignments* item has no cross-audit list yet (OQ-25).
+13. Recovery objectives are entered in hours and stored in seconds.
+14. The project licence is left to the owner (OQ-24). No AGPL code was copied.
+
+**Not done**
+- No `LICENSE` file (OQ-24, owner's decision).
+- The README timing run (DoD: ≤ 15 minutes on a clean host) is for UAT 4.1. Locally a cold `make up` builds in a few minutes.
+- CI hasn't been confirmed on GitHub from this machine (no `gh`). Every CI step was run locally.
+
+**Known open items** (from the UI check; 2 rounds, calibrated with one planted deviation, which it found)
+1. The scenario editor's residual warning is a one-off coloured box (high-risk pair plus text). No other page has a warning box yet.
+2. These were left as they are on purpose: rating stages as bordered boxes in a wider page (three columns), Delete in the scenario summary header, the dashboard's *Needs attention* tile row outside a card, right-aligned number columns, `h-14` heatmap cells, and reference rows keyed by position.
+
+**Gate G3**
+| Check | Result |
+|---|---|
+| E2E flows 1–6 | 8 tests green against the compose stack (flow 3 with its dashboard part) |
+| a11y suite | 0 axe violations on 20 screens, light and dark |
+| Analytics numbers for two scoped users | `test_analytics`: exact values for an analyst and a reader |
+| Definition of Done (§17) | Met except: LICENSE (OQ-24) and the clean-host timing run (UAT 4.1) |
+
+**Test results (local, 2026-12-23)**
+```
+backend$ ruff check, ruff format --check, mypy           -> clean
+backend$ makemigrations --check, spectacular --validate --fail-on-warn -> clean
+backend$ pytest --cov            512 passed, TOTAL 4727 stmts, 152 missed, 97%
+frontend$ svelte-check           0 errors, 0 warnings
+frontend$ pnpm run lint          clean
+frontend$ vitest                 134 passed
+frontend$ playwright (E2E 1-6 + axe light/dark)   12 passed
+```
+
 ## Phase 2 — Libraries and compliance — 2026-12-22
 
 Branch `phase-1-foundation`: 9577733 (2.1), 669212d (2.2), bf6f8de (2.3), 5278d25 (2.4), 4e59ba1 (2.5), df6fe42 (2.6, 2.7), 8246de6 (2.8), dd94299 (2.9), 9d06500 (2.10), 5ecce04 (E2E), and this report.

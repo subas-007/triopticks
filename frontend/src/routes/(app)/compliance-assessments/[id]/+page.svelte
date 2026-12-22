@@ -252,7 +252,7 @@
 							{section.node.ref_id}
 							{section.node.name}
 						</h3>
-						<div class="overflow-x-auto">
+						<div class="relative overflow-x-auto">
 							<table class="w-full text-left text-sm">
 								<thead class="border-b border-border bg-page text-text-muted">
 									<tr>

@@ -172,7 +172,7 @@
 					body={m.empty_filtered()}
 				/>
 			{:else}
-				<div class="overflow-x-auto">
+				<div class="relative overflow-x-auto">
 					<table class="w-full text-left text-sm">
 						<thead class="border-b border-border bg-page text-text-muted">
 							<tr>

@@ -115,7 +115,7 @@
 					{m.members()}
 				</h2>
 				{#if members.length}
-					<div class="overflow-x-auto">
+					<div class="relative overflow-x-auto">
 						<table class="w-full text-left text-sm">
 							<thead class="border-b border-border bg-page text-text-muted">
 								<tr>
@@ -201,7 +201,7 @@
 				<ErrorBanner messages={m.load_failed()} onretry={() => goto(page.url.href, { refreshAll: true })} />
 			</div>
 		{:else if data.revisions.length}
-			<div class="overflow-x-auto">
+			<div class="relative overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead class="border-b border-border bg-page text-text-muted">
 						<tr>
@@ -278,7 +278,7 @@
 				<ErrorBanner messages={m.load_failed()} onretry={() => goto(page.url.href, { refreshAll: true })} />
 			</div>
 		{:else if loaded?.rows.length}
-			<div class="overflow-x-auto">
+			<div class="relative overflow-x-auto">
 				<table class="w-full text-left text-sm">
 					<thead class="border-b border-border bg-page text-text-muted">
 						<tr>
