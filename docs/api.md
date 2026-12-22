@@ -144,12 +144,13 @@ Errors use DRF's standard shapes.
 | `403` | Authenticated, but not allowed (see §2) | `{"detail": "…"}` |
 | `404` | Doesn't exist, or outside your scope | `{"detail": "…"}` |
 | `405` | The method isn't supported on this path | `{"detail": "…"}` |
+| `409` | The action is not valid in the current state, for example locking an audit that is already locked | `{"detail": "…"}` |
 | `429` | Login throttled | `{"detail": "Too many failed attempts. Try again later."}` |
 | `500` | Server fault. The response has no details; the request is logged with a request id | `{"detail": "…"}` |
 
 - Field messages are written for people and may be shown to them as they are.
 - A `401` means the token has expired or been revoked. Log in again; don't retry with the same token.
-- From Phase 2, writing to a locked assessment returns `403` (ADR-0004, OQ-04).
+- Writing to a locked audit, or to any of its requirement assessments, returns `403` with `{"detail": "Audit is locked."}` for everyone, administrators included (OQ-04). Only `POST /api/compliance-assessments/{id}/unlock/` is accepted.
 
 ## 6. The web app's proxy
 

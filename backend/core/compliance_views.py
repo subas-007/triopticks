@@ -1,27 +1,36 @@
-"""Audits (ComplianceAssessment) API — Spec §6.5, FR-CMP-01…04, 07."""
+"""Audits and requirement assessments API — Spec §6.5, §7, FR-CMP-01…10, 12."""
 
 from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from django.db.models import Count, Q
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from core import compliance
-from core.api import BaseModelSerializer, BaseModelViewSet, ScopedRelatedField
-from core.models import ComplianceAssessment, FilteringLabel, Perimeter
+from core.api import BaseModelSerializer, BaseModelViewSet, Conflict, ScopedRelatedField
+from core.models import ComplianceAssessment, FilteringLabel, Perimeter, RequirementAssessment
 from iam.models import Folder, User
-from library.models import Framework
+from library.models import Framework, RequirementNode
+from library.views import RequirementNodeSerializer, nest
 
 DUE_DATE_PAST = "The due date cannot be in the past."
 DUE_DATE_PAST_WARNING = "The due date is in the past."
 FRAMEWORK_IMMUTABLE = "The framework of an audit cannot be changed."
 BASELINE_FRAMEWORK = "The baseline must be an audit of the same framework."
 NAME_VERSION_TAKEN = "An audit with this name and version already exists on this perimeter."
+AUDIT_LOCKED = "Audit is locked."  # OQ-04: 403 with this exact text
+NA_JUSTIFICATION = "A justification is required for Not applicable."
+SECTION_NOT_ASSESSABLE = "This requirement is a section and cannot be assessed."
+
+
+def done_blocked(progress: int) -> str:
+    return f"An audit can be done only when every requirement is assessed (progress {progress}%)."
 
 
 class ComplianceAssessmentSerializer(BaseModelSerializer):
@@ -34,8 +43,12 @@ class ComplianceAssessmentSerializer(BaseModelSerializer):
     baseline = ScopedRelatedField(
         model=ComplianceAssessment, write_only=True, required=False, allow_null=True
     )
+    force = serializers.BooleanField(write_only=True, required=False, default=False)
     requirements_count = serializers.IntegerField(read_only=True)
     selected_count = serializers.IntegerField(read_only=True)
+    progress = serializers.SerializerMethodField()
+    compliance_percentage = serializers.SerializerMethodField()
+    score = serializers.SerializerMethodField()
 
     class Meta:
         model = ComplianceAssessment
@@ -64,6 +77,10 @@ class ComplianceAssessmentSerializer(BaseModelSerializer):
             "baseline",
             "requirements_count",
             "selected_count",
+            "progress",
+            "compliance_percentage",
+            "score",
+            "force",
             "created_at",
             "updated_at",
         )
@@ -77,6 +94,17 @@ class ComplianceAssessmentSerializer(BaseModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def get_progress(self, obj: Any) -> int:
+        return int(compliance.summary(obj)["progress"])
+
+    def get_compliance_percentage(self, obj: Any) -> int | None:
+        value: int | None = compliance.summary(obj)["compliance_percentage"]
+        return value
+
+    def get_score(self, obj: Any) -> float | None:
+        value: float | None = compliance.summary(obj)["score"]
+        return value
 
     def validate_due_date(self, value: Any) -> Any:
         # FR-CMP-07: refused on create; on update the view only warns.
@@ -120,6 +148,14 @@ class ComplianceAssessmentSerializer(BaseModelSerializer):
                 )
             attrs["selected_implementation_groups"] = list(dict.fromkeys(groups))
 
+        # LG-10: done needs every requirement assessed, unless the caller (who may change it) forces it.
+        force = attrs.pop("force", False)
+        status = attrs.get("status")
+        if status == ComplianceAssessment.Status.DONE and getattr(instance, "status", None) != status:
+            done = compliance.audit_progress(instance) if instance is not None else 0
+            if done < 100 and not force:
+                raise ValidationError({"status": [done_blocked(done)]})
+
         name = attrs.get("name", getattr(instance, "name", ""))
         version = attrs.get("version", getattr(instance, "version", "1.0"))
         clash = ComplianceAssessment.objects.filter(perimeter=perimeter, name=name, version=version)
@@ -144,19 +180,28 @@ class ComplianceAssessmentViewSet(BaseModelViewSet):
             .get_queryset()
             .select_related("folder", "perimeter", "framework")
             .prefetch_related("authors", "reviewers", "filtering_labels")
-            .annotate(
-                requirements_count=Count(
-                    "requirement_assessments", filter=Q(requirement_assessments__requirement__assessable=True)
-                ),
-                selected_count=Count(
-                    "requirement_assessments",
-                    filter=Q(
-                        requirement_assessments__requirement__assessable=True,
-                        requirement_assessments__selected=True,
-                    ),
-                ),
-            )
+            .annotate(**compliance.metric_annotations())
         )
+
+    permission_overrides: ClassVar = {
+        "lock": "change_complianceassessment",
+        "unlock": "change_complianceassessment",
+    }
+
+    def check_object_permissions(self, request: Request, obj: Any) -> None:
+        super().check_object_permissions(request, obj)
+        # LG-11: a locked audit accepts only reads and unlock.
+        if self.action in {"update", "partial_update", "destroy"} and obj.is_locked:
+            raise PermissionDenied(AUDIT_LOCKED)
+
+    def object_permissions(self, obj: Any) -> dict[str, bool]:
+        rights = super().object_permissions(obj)
+        can_change = rights["change"]
+        if obj.is_locked:
+            rights = {"change": False, "delete": False}
+        rights["lock"] = can_change and not obj.is_locked
+        rights["unlock"] = can_change and obj.is_locked
+        return rights
 
     def get_target_folder(self, validated_data: dict[str, Any]) -> Folder:
         folder: Folder = validated_data["perimeter"].folder
@@ -187,3 +232,166 @@ class ComplianceAssessmentViewSet(BaseModelViewSet):
         if audit.due_date is not None and audit.due_date < timezone.localdate():
             data["warnings"] = [DUE_DATE_PAST_WARNING]
         return Response(data)
+
+    # --- lock (FR-CMP-09, LG-11) ---
+    def _set_lock(self, locked: bool) -> Response:
+        audit = self.get_object()
+        if audit.is_locked == locked:
+            raise Conflict("The audit is already locked." if locked else "The audit is not locked.")
+        audit.is_locked = locked
+        audit.save(update_fields=["is_locked", "updated_at"])
+        return Response(self.get_serializer(self.get_queryset().get(pk=audit.pk)).data)
+
+    @extend_schema(request=None, summary="Lock the audit: it and its requirements become read-only")
+    @action(detail=True, methods=["post"])
+    def lock(self, request: Request, pk: str | None = None) -> Response:
+        return self._set_lock(True)
+
+    @extend_schema(request=None, summary="Unlock the audit")
+    @action(detail=True, methods=["post"])
+    def unlock(self, request: Request, pk: str | None = None) -> Response:
+        return self._set_lock(False)
+
+    # --- metrics and tree (FR-CMP-06, FR-CMP-10) ---
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                "AuditMetrics",
+                {
+                    "assessable_count": serializers.IntegerField(),
+                    "progress": serializers.IntegerField(),
+                    "results": serializers.DictField(child=serializers.IntegerField()),
+                    "compliance_percentage": serializers.IntegerField(allow_null=True),
+                    "score": serializers.FloatField(allow_null=True),
+                    "statuses": serializers.DictField(child=serializers.IntegerField()),
+                },
+            )
+        },
+        summary="Progress, result distribution, compliance percentage, score and status counts",
+    )
+    @action(detail=True, methods=["get"])
+    def metrics(self, request: Request, pk: str | None = None) -> Response:
+        return Response(compliance.metrics(self.get_object()))
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                "AuditTree", {"id": serializers.UUIDField(), "children": serializers.ListField()}
+            )
+        },
+        summary="The audit's requirements as a nested tree, each with its assessment summary",
+    )
+    @action(detail=True, methods=["get"])
+    def tree(self, request: Request, pk: str | None = None) -> Response:
+        # Auditee scope (only assigned requirements) joins with assignments in WBS 2.9.
+        audit = self.get_object()
+        nodes = RequirementNode.objects.filter(framework_id=audit.framework_id).order_by("order_id")
+        data = RequirementNodeSerializer(nodes, many=True, context=self.get_serializer_context()).data
+        assessments = {
+            str(ra.requirement_id): ra
+            for ra in RequirementAssessment.objects.filter(compliance_assessment=audit)
+        }
+
+        def assessment(node: Any) -> dict[str, Any]:
+            ra = assessments.get(str(node["id"]))
+            if ra is None:
+                return {"assessment": None}
+            return {
+                "assessment": {
+                    "id": str(ra.pk),
+                    "result": ra.result,
+                    "status": ra.status,
+                    "score": ra.score,
+                    "is_scored": ra.is_scored,
+                    "selected": ra.selected,
+                    "review_state": ra.review_state,
+                }
+            }
+
+        return Response({"id": str(audit.pk), "str": str(audit), "children": nest(data, assessment)})
+
+
+# --- requirement assessments (FR-CMP-05, 09, 12; LG-11, LG-12) -----------------------------------
+
+
+class RequirementAssessmentSerializer(BaseModelSerializer):
+    folder = ScopedRelatedField(read_only=True)
+    compliance_assessment = ScopedRelatedField(read_only=True)
+    requirement = ScopedRelatedField(read_only=True)
+    ref_id = serializers.CharField(source="requirement.ref_id", read_only=True)
+    name = serializers.CharField(source="requirement.name", read_only=True)
+    assessable = serializers.BooleanField(source="requirement.assessable", read_only=True)
+
+    class Meta:
+        model = RequirementAssessment
+        fields = (
+            "id",
+            "folder",
+            "compliance_assessment",
+            "requirement",
+            "ref_id",
+            "name",
+            "assessable",
+            "status",
+            "result",
+            "score",
+            "is_scored",
+            "observation",
+            "eta",
+            "due_date",
+            "selected",
+            "review_state",
+            "review_observation",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("selected", "created_at", "updated_at")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        ra: RequirementAssessment = self.instance  # type: ignore[assignment]
+        if not ra.requirement.assessable:
+            raise ValidationError(SECTION_NOT_ASSESSABLE)
+        result = attrs.get("result", ra.result)
+        observation = attrs.get("observation", ra.observation) or ""
+        if result == RequirementAssessment.Result.NOT_APPLICABLE and not observation.strip():
+            raise ValidationError({"observation": [NA_JUSTIFICATION]})
+        if attrs.get("is_scored", ra.is_scored):
+            audit = ra.compliance_assessment
+            score = attrs.get("score", ra.score)
+            if score is None or not audit.min_score <= score <= audit.max_score:
+                raise ValidationError(
+                    {"score": [f"The score must be between {audit.min_score} and {audit.max_score}."]}
+                )
+        return attrs
+
+
+class RequirementAssessmentViewSet(BaseModelViewSet):
+    """Created with their audit and deleted with it; here they are only read and updated."""
+
+    model = RequirementAssessment
+    serializer_class = RequirementAssessmentSerializer
+    http_method_names = ("get", "patch", "put", "head", "options")
+    filterset_fields: ClassVar = ["compliance_assessment", "result", "status", "selected", "review_state"]
+    search_fields: ClassVar = ["requirement__ref_id", "requirement__name", "observation"]
+    ordering_fields: ClassVar = ["requirement__order_id", "result", "status", "updated_at"]
+    ordering: ClassVar = ["compliance_assessment", "requirement__order_id"]
+
+    def get_queryset(self) -> Any:
+        return (
+            super()
+            .get_queryset()
+            .select_related("folder", "compliance_assessment", "requirement", "requirement__framework")
+        )
+
+    def check_object_permissions(self, request: Request, obj: Any) -> None:
+        super().check_object_permissions(request, obj)
+        if self.action in {"update", "partial_update"} and obj.compliance_assessment.is_locked:
+            raise PermissionDenied(AUDIT_LOCKED)
+
+    def object_permissions(self, obj: Any) -> dict[str, bool]:
+        rights = super().object_permissions(obj)
+        locked = obj.compliance_assessment.is_locked
+        return {
+            "change": rights["change"] and not locked and obj.requirement.assessable,
+            "delete": False,
+        }

@@ -282,6 +282,37 @@ class LibraryOnlyViewSet(BaseModelViewSet):
         raise PermissionDenied(LIBRARY_ONLY)
 
 
+TREE_FIELDS = (
+    "id",
+    "urn",
+    "ref_id",
+    "name",
+    "description",
+    "assessable",
+    "depth",
+    "implementation_groups",
+    "importance",
+)
+
+
+def nest(nodes: Any, extra: Any = None) -> list[dict[str, Any]]:
+    """Serialized requirement nodes (file order) → nested children lists, by parent_urn.
+
+    `extra(node)` may return more keys for each item (the audit tree adds its assessment).
+    """
+    by_urn: dict[str, dict[str, Any]] = {}
+    roots: list[dict[str, Any]] = []
+    for node in nodes:
+        item = {k: node[k] for k in TREE_FIELDS}
+        if extra is not None:
+            item.update(extra(node))
+        item["children"] = []
+        by_urn[node["urn"]] = item
+        parent = by_urn.get(node["parent_urn"] or "")
+        (parent["children"] if parent else roots).append(item)
+    return roots
+
+
 class FrameworkViewSet(LibraryOnlyViewSet):
     model = Framework
     serializer_class = FrameworkSerializer
@@ -313,28 +344,7 @@ class FrameworkViewSet(LibraryOnlyViewSet):
         framework = self.get_object()
         nodes = RequirementNode.objects.filter(framework=framework).order_by("order_id")
         data = RequirementNodeSerializer(nodes, many=True, context=self.get_serializer_context()).data
-        by_urn: dict[str, dict[str, Any]] = {}
-        roots: list[dict[str, Any]] = []
-        for node in data:
-            item = {
-                k: node[k]
-                for k in (
-                    "id",
-                    "urn",
-                    "ref_id",
-                    "name",
-                    "description",
-                    "assessable",
-                    "depth",
-                    "implementation_groups",
-                    "importance",
-                )
-            }
-            item["children"] = []
-            by_urn[node["urn"]] = item
-            parent = by_urn.get(node["parent_urn"] or "")
-            (parent["children"] if parent else roots).append(item)
-        return Response({"id": str(framework.pk), "str": str(framework), "children": roots})
+        return Response({"id": str(framework.pk), "str": str(framework), "children": nest(data)})
 
 
 class RequirementNodeViewSet(LibraryOnlyViewSet):

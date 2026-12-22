@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Count, F, Q, Sum
 
 from core.models import ComplianceAssessment, RequirementAssessment
 from core.services import next_ref_id
@@ -90,3 +92,95 @@ def apply_groups(audit: ComplianceAssessment) -> None:
             ra.selected = wanted
             changed.append(ra)
     RequirementAssessment.objects.bulk_update(changed, ["selected"])
+
+
+# --- metrics (§7.1–7.4, LG-09; ADR-0007 half-up rounding) -------------------------------------
+
+
+def round_half_up(value: float | Decimal, places: int = 0) -> Decimal:
+    exp = Decimal(1).scaleb(-places)
+    return Decimal(str(value)).quantize(exp, rounding=ROUND_HALF_UP)
+
+
+def metric_annotations() -> dict[str, Any]:
+    """Counts over A(audit) = assessable ∧ selected, as queryset annotations (list and detail)."""
+    in_a = Q(requirement_assessments__requirement__assessable=True, requirement_assessments__selected=True)
+    result = "requirement_assessments__result"
+    scored = in_a & Q(requirement_assessments__is_scored=True, requirement_assessments__score__isnull=False)
+    scored &= ~Q(**{result: RequirementAssessment.Result.NOT_APPLICABLE})
+    weight = F("requirement_assessments__requirement__weight")
+    return {
+        "requirements_count": Count(
+            "requirement_assessments", filter=Q(requirement_assessments__requirement__assessable=True)
+        ),
+        "selected_count": Count("requirement_assessments", filter=in_a),
+        "assessed_count": Count(
+            "requirement_assessments",
+            filter=in_a & ~Q(**{result: RequirementAssessment.Result.NOT_ASSESSED}),
+        ),
+        "compliant_count": Count(
+            "requirement_assessments", filter=in_a & Q(**{result: RequirementAssessment.Result.COMPLIANT})
+        ),
+        "not_applicable_count": Count(
+            "requirement_assessments",
+            filter=in_a & Q(**{result: RequirementAssessment.Result.NOT_APPLICABLE}),
+        ),
+        "weighted_score": Sum(F("requirement_assessments__score") * weight, filter=scored),
+        "score_weight": Sum(weight, filter=scored),
+    }
+
+
+def progress(selected: int, assessed: int) -> int:
+    return 0 if selected == 0 else int(round_half_up(100 * Decimal(assessed) / selected))
+
+
+def compliance_percentage(selected: int, compliant: int, not_applicable: int) -> int | None:
+    base = selected - not_applicable
+    return None if base == 0 else int(round_half_up(100 * Decimal(compliant) / base))
+
+
+def average_score(weighted: int | None, weight: int | None) -> float | None:
+    if not weight:
+        return None
+    return float(round_half_up(Decimal(weighted or 0) / weight, 1))
+
+
+def summary(audit: Any) -> dict[str, Any]:
+    """The headline figures from an audit carrying metric_annotations()."""
+    return {
+        "progress": progress(audit.selected_count, audit.assessed_count),
+        "compliance_percentage": compliance_percentage(
+            audit.selected_count, audit.compliant_count, audit.not_applicable_count
+        ),
+        "score": average_score(audit.weighted_score, audit.score_weight),
+    }
+
+
+def audit_progress(audit: ComplianceAssessment) -> int:
+    in_a = audit.requirement_assessments.filter(requirement__assessable=True, selected=True)
+    return progress(in_a.count(), in_a.exclude(result=RequirementAssessment.Result.NOT_ASSESSED).count())
+
+
+def metrics(audit: ComplianceAssessment) -> dict[str, Any]:
+    """FR-CMP-06: GET /compliance-assessments/{id}/metrics/."""
+    in_a = audit.requirement_assessments.filter(requirement__assessable=True, selected=True)
+    by_result = dict(in_a.values_list("result").annotate(n=Count("id")).values_list("result", "n"))
+    by_status = dict(in_a.values_list("status").annotate(n=Count("id")).values_list("status", "n"))
+    scored = in_a.filter(is_scored=True, score__isnull=False).exclude(
+        result=RequirementAssessment.Result.NOT_APPLICABLE
+    )
+    sums = scored.aggregate(
+        weighted=Sum(F("score") * F("requirement__weight")), weight=Sum("requirement__weight")
+    )
+    selected = sum(by_result.values())
+    results = {r: by_result.get(r, 0) for r in RequirementAssessment.Result.values}
+    return {
+        "assessable_count": selected,
+        "progress": progress(selected, selected - results[RequirementAssessment.Result.NOT_ASSESSED]),
+        "results": results,
+        "compliance_percentage": compliance_percentage(
+            selected, results["compliant"], results["not_applicable"]
+        ),
+        "score": average_score(sums["weighted"], sums["weight"]),
+        "statuses": {s: by_status.get(s, 0) for s in RequirementAssessment.Status.values},
+    }
