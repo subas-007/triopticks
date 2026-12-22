@@ -5,15 +5,20 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 import django_filters
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from core import assets
 from core.api import BaseModelSerializer, BaseModelViewSet, ScopedRelatedField
 from core.control_views import validate_link
 from core.models import Asset, FilteringLabel
 from core.services import create_with_ref
+from global_settings.models import GlobalSettings
 from iam.models import Folder, User
 
 
@@ -134,3 +139,24 @@ class AssetViewSet(BaseModelViewSet):
     def save_new(self, serializer: Any) -> None:
         asset = create_with_ref(Asset, dict(serializer.validated_data))
         serializer.instance = self.get_queryset().get(pk=asset.pk)
+
+
+class ObjectiveScaleView(APIView):
+    """FR-AST-05: the five stored objective values (0-4) labelled in the configured display scale."""
+
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                "ObjectiveValue",
+                {"value": serializers.IntegerField(), "label": serializers.CharField()},
+                many=True,
+            )
+        },
+        summary="Security objective values in the display scale",
+    )
+    def get(self, request: Request) -> Response:
+        scale = GlobalSettings.load().merged().get("security_objective_scale", "1-4")
+        labels = assets.DISPLAY_SCALES.get(scale, assets.DISPLAY_SCALES["0-4"])
+        return Response([{"value": n, "label": str(label)} for n, label in enumerate(labels)])

@@ -9,7 +9,7 @@ describe('evidences', () => {
 		const status = def.columns.find((c) => c.field === 'effective_status');
 		expect(status?.danger?.field).toBe('is_expired');
 		expect(def.revisions).toBe(true);
-		expect(def.filters.map((f) => f.field)).toEqual(['folder', 'status', 'expired']);
+		expect(def.filters.map((f) => f.field)).toEqual(['folder', 'status', 'expired', 'expiring']);
 		expect(REGISTRY['applied-controls'].fields.some((f) => f.name === 'evidences')).toBe(true);
 	});
 

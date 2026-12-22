@@ -11,8 +11,13 @@ function fieldSchema(field: FieldDef, mode: 'create' | 'edit'): z.ZodType {
 	switch (field.kind) {
 		case 'checkbox':
 			return z.boolean().default(false);
-		case 'number':
-			return required ? z.number({ error: () => m.required() }) : z.number().optional();
+		case 'number': {
+			const n = field.shape === 'hours' ? z.number().min(0, { error: () => m.not_negative() }) : z.number();
+			return required ? n : n.optional();
+		}
+		case 'references':
+			// The editor keeps the list as JSON in one hidden input (the form travels as FormData).
+			return z.string().default('[]');
 		case 'm2m':
 		case 'codenames': {
 			const arr = z.array(z.string());
@@ -63,8 +68,12 @@ export function toFormValues(
 	const values: Record<string, unknown> = {};
 	const refs: Record<string, string> = {};
 	for (const field of formFields(def, 'edit')) {
-		const raw = field.path ? nested(obj, field.path) : obj[field.name];
-		if (field.kind === 'fk') {
+		const raw = field.path ? nested(obj, field.path, field.shape) : obj[field.name];
+		if (field.shape === 'hours') {
+			values[field.name] = typeof raw === 'number' ? raw / 3600 : undefined;
+		} else if (field.kind === 'references') {
+			values[field.name] = JSON.stringify(Array.isArray(raw) ? raw : []);
+		} else if (field.kind === 'fk') {
 			values[field.name] = isRef(raw) ? raw.id : '';
 			if (isRef(raw)) refs[raw.id] = raw.str;
 		} else if (field.kind === 'm2m') {
@@ -85,6 +94,11 @@ export function toFormValues(
 	return { values, refs };
 }
 
+/** Whether a field applies to the values in the form (`showIf`). */
+export function isShown(field: FieldDef, data: Record<string, unknown>): boolean {
+	return !field.showIf || String(data[field.showIf.field] ?? '') === field.showIf.equals;
+}
+
 /** Form values → API payload: empty optional values are left out, or null for an optional FK on edit. */
 export function toPayload(
 	def: ModelDef,
@@ -93,13 +107,27 @@ export function toPayload(
 ): Record<string, unknown> {
 	const payload: Record<string, unknown> = {};
 	const groups: Record<string, Record<string, unknown>> = {};
+	const shaped = new Set<string>();
 	for (const field of formFields(def, mode)) {
-		const value = data[field.name];
+		const shown = isShown(field, data);
+		const value = shown ? data[field.name] : undefined;
 		if (field.path) {
 			// Members of a JSON field travel together: {cost: {build, run}}; all empty clears it on edit.
 			const [key, member] = field.path;
 			groups[key] ??= {};
-			if (value !== '' && value !== undefined && value !== null) groups[key][member] = value;
+			if (field.shape) shaped.add(key);
+			if (value !== '' && value !== undefined && value !== null)
+				groups[key][member] = shapeMember(field, value);
+			continue;
+		}
+		if (!shown) {
+			// A field that no longer applies is cleared on edit (a supporting asset turned primary loses its parents).
+			if (mode === 'edit' && field.kind === 'm2m') payload[field.name] = [];
+			continue;
+		}
+		if (field.kind === 'references') {
+			const list = parseList(value);
+			if (list.length || mode === 'edit') payload[field.name] = list;
 			continue;
 		}
 		if (value === '' || value === undefined) {
@@ -114,13 +142,40 @@ export function toPayload(
 		payload[field.name] = value;
 	}
 	for (const [key, members] of Object.entries(groups)) {
-		if (Object.keys(members).length) payload[key] = members;
+		const filled = Object.keys(members).length > 0;
+		if (shaped.has(key)) {
+			if (filled) payload[key] = { objectives: members };
+			else if (mode === 'edit') payload[key] = {};
+		} else if (filled) payload[key] = members;
 		else if (mode === 'edit') payload[key] = null;
 	}
 	return payload;
 }
 
-function nested(obj: ApiObject, [key, member]: [string, string]): unknown {
-	const holder = obj[key];
-	return holder && typeof holder === 'object' ? (holder as Record<string, unknown>)[member] : undefined;
+function shapeMember(field: FieldDef, value: unknown): unknown {
+	if (field.shape === 'objective') return { value: Number(value), is_enabled: true };
+	if (field.shape === 'hours') return { value: Math.round(Number(value) * 3600) };
+	return value;
+}
+
+function parseList(value: unknown): unknown[] {
+	if (typeof value !== 'string' || !value) return [];
+	try {
+		const parsed: unknown = JSON.parse(value);
+		return Array.isArray(parsed) ? parsed : [];
+	} catch {
+		return [];
+	}
+}
+
+function nested(obj: ApiObject, [key, member]: [string, string], shape?: FieldDef['shape']): unknown {
+	let holder = obj[key];
+	if (shape) {
+		// {objectives: {member: {value}}}
+		holder =
+			holder && typeof holder === 'object' ? (holder as Record<string, unknown>).objectives : undefined;
+	}
+	const item = holder && typeof holder === 'object' ? (holder as Record<string, unknown>)[member] : undefined;
+	if (!shape) return item;
+	return item && typeof item === 'object' ? (item as Record<string, unknown>).value : undefined;
 }

@@ -42,10 +42,27 @@ export const NAV: NavGroup[] = [
 				href: '/compliance-assessments',
 				label: () => m.model_complianceassessment_plural(),
 				model: 'complianceassessment'
+			},
+			{ href: '/evidences', label: () => m.model_evidence_plural(), model: 'evidence' }
+		]
+	},
+	{
+		id: 'risk',
+		label: () => m.nav_group_risk(),
+		items: [
+			{
+				href: '/risk-assessments',
+				label: () => m.model_riskassessment_plural(),
+				model: 'riskassessment'
+			},
+			{ href: '/risk-scenarios', label: () => m.model_riskscenario_plural(), model: 'riskscenario' },
+			{
+				href: '/vulnerabilities',
+				label: () => m.model_vulnerability_plural(),
+				model: 'vulnerability'
 			}
 		]
 	},
-	{ id: 'risk', label: () => m.nav_group_risk(), items: [] },
 	{
 		id: 'controls',
 		label: () => m.nav_group_controls(),
@@ -55,7 +72,7 @@ export const NAV: NavGroup[] = [
 				label: () => m.model_appliedcontrol_plural(),
 				model: 'appliedcontrol'
 			},
-			{ href: '/evidences', label: () => m.model_evidence_plural(), model: 'evidence' }
+			{ href: '/assets', label: () => m.model_asset_plural(), model: 'asset' }
 		]
 	},
 	{

@@ -87,9 +87,14 @@ def warnings(scenario: RiskScenario) -> list[str]:
 def risk_item(definition: dict[str, Any], level_id: int) -> dict[str, Any] | None:
     if level_id == NOT_RATED:
         return None
-    for item in definition.get("risk") or []:
+    levels = definition.get("risk") or []
+    for item in levels:
         if item.get("id") == level_id:
-            return {k: item.get(k) for k in ("id", "abbreviation", "name", "hexcolor")}
+            # levels_count lets a client place the level on its own colour scale (low … critical).
+            return {
+                **{k: item.get(k) for k in ("id", "abbreviation", "name", "hexcolor")},
+                "levels_count": len(levels),
+            }
     return None
 
 

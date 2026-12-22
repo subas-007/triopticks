@@ -3,7 +3,9 @@
 	import { navigating, page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getModel, labelOf, rowCan, type ColumnDef, type UrlModel } from '#lib/utils/crud.ts';
-	import { formatValue } from '#lib/utils/format.ts';
+	import { formatValue, valueAt } from '#lib/utils/format.ts';
+	import type { RiskLevel } from '#lib/utils/risk.ts';
+	import RiskLevelChip from './RiskLevelChip.svelte';
 	import type { ApiObject, Choice, Page } from '#lib/types.ts';
 	import EmptyState from './EmptyState.svelte';
 	import ErrorBanner from './ErrorBanner.svelte';
@@ -230,10 +232,12 @@
 								<td class="h-11 px-4 {flagged(col, row) ? 'font-medium text-danger-text' : 'text-text'}">
 									{#if i === 0}
 										<a class="link font-medium" href="/{urlModel}/{row.id}">
-											{formatValue(col, row[col.field], choices)}
+											{formatValue(col, valueAt(row, col.field), choices)}
 										</a>
+									{:else if col.kind === 'risk'}
+										<RiskLevelChip level={valueAt(row, col.field) as RiskLevel | null} />
 									{:else}
-										{formatValue(col, row[col.field], choices)}
+										{formatValue(col, valueAt(row, col.field), choices)}
 									{/if}
 									{#if flagged(col, row)}
 										<span class="ml-1">({col.danger?.label()})</span>

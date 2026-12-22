@@ -269,3 +269,13 @@ def test_auditee_sees_no_assets(make_user, client_for, corp):
     auditee = make_user("au@example.test")
     grant(auditee, corp, "Auditee")
     assert client_for(auditee).get(URL).json()["count"] == 0
+
+
+def test_objective_values_follow_the_display_scale(admin_client):
+    url = "/api/assets/security_objective_values/"
+    assert [v["label"] for v in admin_client.get(url).json()] == ["1", "2", "3", "4", "4"]  # default 1-4
+    admin_client.patch(
+        "/api/settings/global/", {"value": {"security_objective_scale": "FIPS-199"}}, format="json"
+    )
+    body = admin_client.get(url).json()
+    assert body[0] == {"value": 0, "label": "low"} and body[4] == {"value": 4, "label": "high"}

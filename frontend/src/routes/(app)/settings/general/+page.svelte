@@ -8,7 +8,7 @@
 	import Select from '#lib/components/fields/Select.svelte';
 	import TextField from '#lib/components/fields/TextField.svelte';
 	import { LANGUAGES } from '#lib/utils/languages.ts';
-	import { generalSchema } from './schema.ts';
+	import { generalSchema, SCALE_OPTIONS } from './schema.ts';
 
 	let { data } = $props();
 	// svelte-ignore state_referenced_locally
@@ -41,10 +41,12 @@
 				bind:value={$form.default_language}
 				errors={$errors.default_language}
 			/>
-			<TextField
+			<Select
 				name="security_objective_scale"
 				label={m.settings_scale()}
 				required
+				options={SCALE_OPTIONS.map((s) => ({ value: s.value, label: s.label() }))}
+				hint={m.settings_scale_hint()}
 				bind:value={$form.security_objective_scale}
 				errors={$errors.security_objective_scale}
 			/>

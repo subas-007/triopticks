@@ -15,7 +15,8 @@ export type FieldKind =
 	| 'checkbox'
 	| 'number'
 	| 'date'
-	| 'codenames';
+	| 'codenames'
+	| 'references';
 
 export interface FieldDef {
 	name: string;
@@ -40,10 +41,35 @@ export interface FieldDef {
 	optionsQuery?: string;
 	/** A member of a JSON object field, e.g. `['cost', 'build']` (sent as `{cost: {build, run}}`). */
 	path?: [string, string];
+	/**
+	 * How a `path` member sits in its JSON field: `objective` → `{objectives: {m: {value, is_enabled}}}`
+	 * (a select of the display scale), `hours` → `{objectives: {m: {value: seconds}}}` (typed in hours).
+	 */
+	shape?: 'objective' | 'hours';
+	/** Shown (and sent) only while another field has this value, e.g. objectives for primary assets. */
+	showIf?: { field: string; equals: string };
 }
 
 export type ColumnKind =
-	'text' | 'fk' | 'm2m' | 'bool' | 'date' | 'day' | 'percent' | 'choice' | 'codenames' | 'link' | 'cost';
+	| 'text'
+	| 'fk'
+	| 'm2m'
+	| 'bool'
+	| 'date'
+	| 'day'
+	| 'percent'
+	| 'choice'
+	| 'codenames'
+	| 'link'
+	| 'cost'
+	/** `{name: 0-4}` labelled through `choices` (the display scale). */
+	| 'objectives'
+	/** `{objectives: {rpo|rto|mtd: {value: seconds}}}` as durations. */
+	| 'duration'
+	/** Vulnerability references with their CVE / KEV flags. */
+	| 'references'
+	/** A labelled risk level chip (`risk_levels.<stage>`); `field` is a dotted path. */
+	| 'risk';
 
 export interface ColumnDef {
 	field: string;
@@ -195,10 +221,39 @@ export const URL_MODELS = [
 	'risk-matrices',
 	'compliance-assessments',
 	'applied-controls',
-	'evidences'
+	'evidences',
+	'assets',
+	'vulnerabilities',
+	'risk-assessments',
+	'risk-scenarios'
 ] as const;
 
 export type UrlModel = (typeof URL_MODELS)[number];
+
+/** Security objectives (Spec §6.7), in their stored order. */
+export const OBJECTIVES = [
+	'confidentiality',
+	'integrity',
+	'availability',
+	'proof',
+	'authenticity',
+	'privacy',
+	'safety'
+] as const;
+export const OBJECTIVE_LABELS: Record<(typeof OBJECTIVES)[number], () => string> = {
+	confidentiality: () => m.obj_confidentiality(),
+	integrity: () => m.obj_integrity(),
+	availability: () => m.obj_availability(),
+	proof: () => m.obj_proof(),
+	authenticity: () => m.obj_authenticity(),
+	privacy: () => m.obj_privacy(),
+	safety: () => m.obj_safety()
+};
+export const DRO_LABELS: Record<'rpo' | 'rto' | 'mtd', () => string> = {
+	rpo: () => m.f_rpo(),
+	rto: () => m.f_rto(),
+	mtd: () => m.f_mtd()
+};
 
 export const REGISTRY: Record<UrlModel, ModelDef> = {
 	folders: {
@@ -895,11 +950,361 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		filters: [
 			domainFilter,
 			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'evidences/status' },
-			{ field: 'expired', label: () => m.f_expired(), kind: 'bool' }
+			{ field: 'expired', label: () => m.f_expired(), kind: 'bool' },
+			{ field: 'expiring', label: () => m.f_expiring(), kind: 'bool' }
 		],
 		search: true,
 		defaultOrdering: 'ref_id',
 		revisions: true
+	},
+	assets: {
+		urlModel: 'assets',
+		endpoint: 'assets',
+		model: 'asset',
+		singular: () => m.model_asset(),
+		plural: () => m.model_asset_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{ field: 'type', label: () => m.f_asset_type(), kind: 'choice', choices: 'assets/type', sort: 'type' },
+			{
+				field: 'criticality',
+				label: () => m.f_criticality(),
+				kind: 'choice',
+				choices: 'assets/criticality',
+				sort: 'criticality'
+			},
+			{ field: 'parent_assets', label: () => m.f_parent_assets(), kind: 'm2m' },
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' }
+		],
+		detail: [
+			{ field: 'ref_id', label: () => m.f_ref_id() },
+			{ field: 'name', label: () => m.f_name() },
+			{ field: 'description', label: () => m.f_description() },
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' },
+			{ field: 'type', label: () => m.f_asset_type(), kind: 'choice', choices: 'assets/type' },
+			{ field: 'criticality', label: () => m.f_criticality(), kind: 'choice', choices: 'assets/criticality' },
+			{ field: 'parent_assets', label: () => m.f_parent_assets(), kind: 'm2m' },
+			{ field: 'child_assets', label: () => m.f_child_assets(), kind: 'm2m' },
+			{
+				field: 'effective_security_objectives',
+				label: () => m.f_security_objectives(),
+				kind: 'objectives',
+				choices: 'assets/security_objective_values'
+			},
+			{ field: 'disaster_recovery_objectives', label: () => m.f_dr_objectives(), kind: 'duration' },
+			{ field: 'business_value', label: () => m.f_business_value() },
+			{ field: 'reference_link', label: () => m.f_reference_link(), kind: 'link' },
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'filtering_labels', label: () => m.f_filtering_labels(), kind: 'm2m' },
+			created,
+			updated
+		],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 200 },
+			{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			domainField,
+			{ name: 'type', label: () => m.f_asset_type(), kind: 'select', choices: 'assets/type', required: true },
+			{
+				name: 'criticality',
+				label: () => m.f_criticality(),
+				kind: 'select',
+				choices: 'assets/criticality',
+				nullable: true
+			},
+			{
+				name: 'parent_assets',
+				label: () => m.f_parent_assets(),
+				kind: 'm2m',
+				target: 'assets',
+				hint: () => m.hint_parent_assets(),
+				showIf: { field: 'type', equals: 'SP' }
+			},
+			...OBJECTIVES.map((name): FieldDef => ({
+				name: `obj_${name}`,
+				label: OBJECTIVE_LABELS[name],
+				kind: 'select',
+				choices: 'assets/security_objective_values',
+				path: ['security_objectives', name],
+				shape: 'objective',
+				showIf: { field: 'type', equals: 'PR' },
+				hint: name === 'confidentiality' ? () => m.hint_objectives() : undefined
+			})),
+			...(['rpo', 'rto', 'mtd'] as const).map((name): FieldDef => ({
+				name: `dro_${name}`,
+				label: DRO_LABELS[name],
+				kind: 'number',
+				path: ['disaster_recovery_objectives', name],
+				shape: 'hours',
+				hint: name === 'rpo' ? () => m.hint_dro() : undefined
+			})),
+			{ name: 'business_value', label: () => m.f_business_value(), kind: 'textarea' },
+			{
+				name: 'reference_link',
+				label: () => m.f_reference_link(),
+				kind: 'text',
+				maxLength: 2048,
+				hint: () => m.hint_link()
+			},
+			{ name: 'owner', label: () => m.f_owner(), kind: 'm2m', target: 'users' },
+			{
+				name: 'filtering_labels',
+				label: () => m.f_filtering_labels(),
+				kind: 'm2m',
+				target: 'filtering-labels'
+			}
+		],
+		filters: [
+			domainFilter,
+			{ field: 'type', label: () => m.f_asset_type(), kind: 'choice', choices: 'assets/type' },
+			{ field: 'criticality', label: () => m.f_criticality(), kind: 'choice', choices: 'assets/criticality' }
+		],
+		search: true,
+		defaultOrdering: 'ref_id',
+		related: [
+			{
+				id: 'scenarios',
+				title: () => m.model_riskscenario_plural(),
+				empty: () => m.asset_no_scenarios(),
+				endpoint: 'risk-scenarios',
+				param: 'assets',
+				columns: [
+					refId,
+					nameCol,
+					{ field: 'risk_assessment', label: () => m.model_riskassessment(), kind: 'fk' }
+				],
+				href: '/risk-scenarios'
+			},
+			{
+				id: 'vulnerabilities',
+				title: () => m.model_vulnerability_plural(),
+				empty: () => m.asset_no_vulnerabilities(),
+				endpoint: 'vulnerabilities',
+				param: 'assets',
+				columns: [
+					refId,
+					nameCol,
+					{
+						field: 'severity',
+						label: () => m.f_severity(),
+						kind: 'choice',
+						choices: 'vulnerabilities/severity'
+					}
+				],
+				href: '/vulnerabilities'
+			}
+		]
+	},
+	vulnerabilities: {
+		urlModel: 'vulnerabilities',
+		endpoint: 'vulnerabilities',
+		model: 'vulnerability',
+		singular: () => m.model_vulnerability(),
+		plural: () => m.model_vulnerability_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{
+				field: 'status',
+				label: () => m.f_status(),
+				kind: 'choice',
+				choices: 'vulnerabilities/status',
+				sort: 'status'
+			},
+			{
+				field: 'severity',
+				label: () => m.f_severity(),
+				kind: 'choice',
+				choices: 'vulnerabilities/severity',
+				sort: 'severity'
+			},
+			{ field: 'references', label: () => m.f_references(), kind: 'references' },
+			{ field: 'assets', label: () => m.model_asset_plural(), kind: 'm2m' }
+		],
+		detail: [
+			{ field: 'ref_id', label: () => m.f_ref_id() },
+			{ field: 'name', label: () => m.f_name() },
+			{ field: 'description', label: () => m.f_description() },
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' },
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'vulnerabilities/status' },
+			{ field: 'severity', label: () => m.f_severity(), kind: 'choice', choices: 'vulnerabilities/severity' },
+			{ field: 'references', label: () => m.f_references(), kind: 'references' },
+			{ field: 'assets', label: () => m.model_asset_plural(), kind: 'm2m' },
+			{ field: 'applied_controls', label: () => m.model_appliedcontrol_plural(), kind: 'm2m' },
+			{ field: 'filtering_labels', label: () => m.f_filtering_labels(), kind: 'm2m' },
+			created,
+			updated
+		],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 200 },
+			{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			domainField,
+			{ name: 'status', label: () => m.f_status(), kind: 'select', choices: 'vulnerabilities/status' },
+			{ name: 'severity', label: () => m.f_severity(), kind: 'select', choices: 'vulnerabilities/severity' },
+			{
+				name: 'references',
+				label: () => m.f_references(),
+				kind: 'references',
+				hint: () => m.hint_references()
+			},
+			{ name: 'assets', label: () => m.model_asset_plural(), kind: 'm2m', target: 'assets' },
+			{
+				name: 'applied_controls',
+				label: () => m.model_appliedcontrol_plural(),
+				kind: 'm2m',
+				target: 'applied-controls'
+			},
+			{
+				name: 'filtering_labels',
+				label: () => m.f_filtering_labels(),
+				kind: 'm2m',
+				target: 'filtering-labels'
+			}
+		],
+		filters: [
+			domainFilter,
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'vulnerabilities/status' },
+			{ field: 'severity', label: () => m.f_severity(), kind: 'choice', choices: 'vulnerabilities/severity' }
+		],
+		search: true,
+		defaultOrdering: 'ref_id'
+	},
+	'risk-assessments': {
+		urlModel: 'risk-assessments',
+		endpoint: 'risk-assessments',
+		model: 'riskassessment',
+		singular: () => m.model_riskassessment(),
+		plural: () => m.model_riskassessment_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk' },
+			{ field: 'risk_matrix', label: () => m.model_riskmatrix(), kind: 'fk' },
+			{
+				field: 'status',
+				label: () => m.f_status(),
+				kind: 'choice',
+				choices: 'risk-assessments/status',
+				sort: 'status'
+			},
+			{ field: 'scenarios_count', label: () => m.f_scenarios_count(), sort: 'scenarios_count' },
+			{ field: 'due_date', label: () => m.f_due_date(), kind: 'day', sort: 'due_date' }
+		],
+		detail: [
+			{ field: 'ref_id', label: () => m.f_ref_id() },
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'risk-assessments/status' },
+			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk' },
+			{ field: 'risk_matrix', label: () => m.model_riskmatrix(), kind: 'fk' },
+			{ field: 'version', label: () => m.f_version() },
+			{ field: 'due_date', label: () => m.f_due_date(), kind: 'day' },
+			{ field: 'eta', label: () => m.f_eta(), kind: 'day' },
+			{ field: 'authors', label: () => m.f_authors(), kind: 'm2m' },
+			{ field: 'reviewers', label: () => m.f_reviewers(), kind: 'm2m' },
+			{ field: 'is_locked', label: () => m.f_is_locked(), kind: 'bool' },
+			{ field: 'description', label: () => m.f_description() },
+			{ field: 'observation', label: () => m.f_observation() }
+		],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 200 },
+			{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+			{
+				name: 'version',
+				label: () => m.f_version(),
+				kind: 'text',
+				maxLength: 100,
+				hint: () => m.hint_version()
+			},
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			{ name: 'perimeter', label: () => m.f_perimeter(), kind: 'fk', target: 'perimeters', required: true },
+			{
+				name: 'risk_matrix',
+				label: () => m.model_riskmatrix(),
+				kind: 'fk',
+				target: 'risk-matrices',
+				required: true,
+				createOnly: true,
+				hint: () => m.hint_matrix_fixed()
+			},
+			{ name: 'status', label: () => m.f_status(), kind: 'select', choices: 'risk-assessments/status' },
+			{ name: 'due_date', label: () => m.f_due_date(), kind: 'date' },
+			{ name: 'eta', label: () => m.f_eta(), kind: 'date' },
+			{ name: 'authors', label: () => m.f_authors(), kind: 'm2m', target: 'users' },
+			{ name: 'reviewers', label: () => m.f_reviewers(), kind: 'm2m', target: 'users' },
+			{ name: 'observation', label: () => m.f_observation(), kind: 'textarea', editOnly: true }
+		],
+		filters: [
+			domainFilter,
+			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk', target: 'perimeters' },
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'risk-assessments/status' }
+		],
+		search: true,
+		defaultOrdering: '-created_at'
+	},
+	'risk-scenarios': {
+		urlModel: 'risk-scenarios',
+		endpoint: 'risk-scenarios',
+		model: 'riskscenario',
+		singular: () => m.model_riskscenario(),
+		plural: () => m.model_riskscenario_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{ field: 'risk_assessment', label: () => m.model_riskassessment(), kind: 'fk' },
+			{ field: 'assets', label: () => m.model_asset_plural(), kind: 'm2m' },
+			{ field: 'risk_levels.current', label: () => m.f_current_level(), kind: 'risk', sort: 'current_level' },
+			{
+				field: 'risk_levels.residual',
+				label: () => m.f_residual_level(),
+				kind: 'risk',
+				sort: 'residual_level'
+			},
+			{
+				field: 'treatment',
+				label: () => m.f_treatment(),
+				kind: 'choice',
+				choices: 'risk-scenarios/treatment',
+				sort: 'treatment'
+			},
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' }
+		],
+		detail: [],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 200 },
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			{
+				name: 'risk_assessment',
+				label: () => m.model_riskassessment(),
+				kind: 'fk',
+				target: 'risk-assessments',
+				required: true,
+				createOnly: true
+			}
+		],
+		filters: [
+			domainFilter,
+			{
+				field: 'risk_assessment',
+				label: () => m.model_riskassessment(),
+				kind: 'fk',
+				target: 'risk-assessments'
+			},
+			{
+				field: 'treatment',
+				label: () => m.f_treatment(),
+				kind: 'choice',
+				choices: 'risk-scenarios/treatment'
+			},
+			{ field: 'high', label: () => m.f_high_risk(), kind: 'bool' }
+		],
+		search: true,
+		defaultOrdering: 'created_at'
 	}
 };
 

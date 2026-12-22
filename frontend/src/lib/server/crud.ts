@@ -3,7 +3,7 @@ import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { setError, superValidate, message } from 'sveltekit-superforms';
 import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 import { m } from '#lib/paraglide/messages.js';
-import { getModel, labelOf, type ModelDef } from '#lib/utils/crud.ts';
+import { formFields, getModel, labelOf, type ModelDef } from '#lib/utils/crud.ts';
 import { schemaFor, toPayload } from '#lib/utils/schema.ts';
 import type { ApiErrors, ApiObject, Choice, Page } from '#lib/types.ts';
 import { api, readJson, splitErrors } from './backend.ts';
@@ -63,7 +63,10 @@ export async function saveAction(event: RequestEvent, def: ModelDef, mode: 'crea
 	}
 	const { fieldErrors, formErrors } = splitErrors(await readJson<ApiErrors>(res));
 	for (const [field, messages] of Object.entries(fieldErrors)) {
-		if (field in form.data) setError(form, field as never, messages);
+		// An error on a JSON field lands on its first member's input (security_objectives → obj_confidentiality).
+		const member = formFields(def, mode).find((f) => f.path?.[0] === field)?.name;
+		const target = field in form.data ? field : member;
+		if (target) setError(form, target as never, messages);
 		else formErrors.push(...messages);
 	}
 	if (res.status === 403 && formErrors.length === 0) formErrors.push(m.error_403_body());

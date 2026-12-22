@@ -5,13 +5,14 @@
 	import { toast } from 'svelte-sonner';
 	import { m } from '#lib/paraglide/messages.js';
 	import { formFields, getModel, labelOf, type FieldDef, type UrlModel } from '#lib/utils/crud.ts';
-	import { schemaFor } from '#lib/utils/schema.ts';
+	import { isShown, schemaFor } from '#lib/utils/schema.ts';
 	import type { Choice } from '#lib/types.ts';
 	import ErrorBanner from './ErrorBanner.svelte';
 	import AutocompleteSelect from './fields/AutocompleteSelect.svelte';
 	import Checkbox from './fields/Checkbox.svelte';
 	import DateField from './fields/DateField.svelte';
 	import NumberField from './fields/NumberField.svelte';
+	import ReferencesField from './fields/ReferencesField.svelte';
 	import Select from './fields/Select.svelte';
 	import TextArea from './fields/TextArea.svelte';
 	import TextField from './fields/TextField.svelte';
@@ -88,7 +89,9 @@
 	{/if}
 
 	{#each fields as field (field.name)}
-		{#if field.kind === 'textarea'}
+		{#if !isShown(field, $form)}
+			<!-- not applicable to the current values (showIf) -->
+		{:else if field.kind === 'textarea'}
 			<TextArea
 				name={field.name}
 				label={field.label()}
@@ -132,6 +135,15 @@
 				errors={fieldErrors(field.name)}
 				hint={field.hint?.()}
 				required={field.required}
+				min={field.shape === 'hours' ? 0 : undefined}
+			/>
+		{:else if field.kind === 'references'}
+			<ReferencesField
+				name={field.name}
+				label={field.label()}
+				bind:value={$form[field.name] as string}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
 			/>
 		{:else if field.kind === 'fk' || field.kind === 'm2m'}
 			<AutocompleteSelect

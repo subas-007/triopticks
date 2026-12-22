@@ -2,7 +2,30 @@
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import type { Choice, Ref } from '#lib/types.ts';
-import type { ColumnDef } from './crud.ts';
+import { DRO_LABELS, OBJECTIVE_LABELS, OBJECTIVES, type ColumnDef } from './crud.ts';
+
+/** A column's value; `field` may be a dotted path (`risk_levels.current`). */
+export function valueAt(row: Record<string, unknown>, field: string): unknown {
+	let value: unknown = row;
+	for (const part of field.split('.')) {
+		if (!value || typeof value !== 'object') return undefined;
+		value = (value as Record<string, unknown>)[part];
+	}
+	return value;
+}
+
+/** A duration in seconds as hours (or minutes under one hour), in the locale. */
+export function formatDuration(seconds: unknown): string {
+	if (typeof seconds !== 'number' || seconds < 0) return m.none();
+	const hours = seconds / 3600;
+	const [amount, unit] = hours < 1 ? [seconds / 60, 'minute'] : [hours, 'hour'];
+	return new Intl.NumberFormat(getLocale(), {
+		style: 'unit',
+		unit,
+		unitDisplay: 'short',
+		maximumFractionDigits: 1
+	}).format(amount);
+}
 
 function refStr(value: unknown): string {
 	return value && typeof value === 'object' && 'str' in value ? String((value as Ref).str) : '';
@@ -68,6 +91,37 @@ export function formatValue(col: ColumnDef, value: unknown, choices: Record<stri
 			const found = choices[col.choices ?? '']?.find((c) => String(c.value) === String(value));
 			return found?.label ?? (value ? String(value) : m.none());
 		}
+		case 'objectives': {
+			// {confidentiality: 3, …} in the display scale, in the stored order.
+			if (!value || typeof value !== 'object') return m.none();
+			const levels = value as Record<string, unknown>;
+			const scale = choices[col.choices ?? ''] ?? [];
+			const parts = OBJECTIVES.filter((name) => typeof levels[name] === 'number').map((name) => {
+				const label = scale.find((c) => String(c.value) === String(levels[name]))?.label;
+				return `${OBJECTIVE_LABELS[name]()}: ${label ?? String(levels[name])}`;
+			});
+			return parts.length ? parts.join(', ') : m.none();
+		}
+		case 'duration': {
+			const objectives = (value as { objectives?: Record<string, { value?: unknown }> } | null)?.objectives;
+			if (!objectives) return m.none();
+			const parts = (['rpo', 'rto', 'mtd'] as const)
+				.filter((k) => typeof objectives[k]?.value === 'number')
+				.map((k) => `${DRO_LABELS[k]()}: ${formatDuration(objectives[k]?.value)}`);
+			return parts.length ? parts.join(', ') : m.none();
+		}
+		case 'references': {
+			if (!Array.isArray(value) || !value.length) return m.none();
+			return value
+				.map((r: { ref_id?: unknown; is_kev?: unknown }) =>
+					r.is_kev ? `${String(r.ref_id)} (${m.ref_is_kev()})` : String(r.ref_id)
+				)
+				.join(', ');
+		}
+		case 'risk':
+			return value && typeof value === 'object' && 'name' in value
+				? String((value as { name: unknown }).name)
+				: m.risk_not_rated();
 		default:
 			return value === null || value === undefined || value === '' ? m.none() : String(value);
 	}

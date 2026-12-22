@@ -3,7 +3,9 @@
 	import { goto } from '$app/navigation';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getModel, labelOf, type UrlModel } from '#lib/utils/crud.ts';
-	import { formatValue } from '#lib/utils/format.ts';
+	import { formatValue, valueAt } from '#lib/utils/format.ts';
+	import type { RiskLevel } from '#lib/utils/risk.ts';
+	import RiskLevelChip from './RiskLevelChip.svelte';
 	import type { ApiObject, Choice } from '#lib/types.ts';
 	import DeleteConfirmModal from './Modals/DeleteConfirmModal.svelte';
 
@@ -55,8 +57,10 @@
 						<a class="link" href={String(obj[col.field])} target="_blank" rel="noopener noreferrer">
 							{obj[col.field]}
 						</a>
+					{:else if col.kind === 'risk'}
+						<RiskLevelChip level={valueAt(obj, col.field) as RiskLevel | null} />
 					{:else}
-						{formatValue(col, obj[col.field], choices)}
+						{formatValue(col, valueAt(obj, col.field), choices)}
 					{/if}
 					{#if col.danger && obj[col.danger.field]}
 						<span class="ml-1">({col.danger.label()})</span>

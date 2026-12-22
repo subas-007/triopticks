@@ -43,6 +43,7 @@ class RiskItemSerializer(serializers.Serializer):
     abbreviation = serializers.CharField(allow_null=True)
     name = serializers.CharField()
     hexcolor = serializers.CharField(allow_null=True)
+    levels_count = serializers.IntegerField()
 
 
 # --- risk assessments ------------------------------------------------------------------------------

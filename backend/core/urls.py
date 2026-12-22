@@ -5,7 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
 from core.analytics_views import AnalyticsOverviewView, ClockView, DemoDataView
-from core.asset_views import AssetViewSet
+from core.asset_views import AssetViewSet, ObjectiveScaleView
 from core.assignment_views import RequirementAssignmentViewSet
 from core.compliance_views import ComplianceAssessmentViewSet, RequirementAssessmentViewSet
 from core.control_views import AppliedControlViewSet
@@ -93,6 +93,11 @@ urlpatterns = [
     path("settings/demo-data/", DemoDataView.as_view(), name="settings-demo-data"),
     path("schema/", SpectacularAPIView.as_view(permission_classes=[AllowAny]), name="schema"),
     *choice_patterns,
+    path(
+        "assets/security_objective_values/",
+        ObjectiveScaleView.as_view(),
+        name="choices-assets-security-objective-values",
+    ),
     path("", include(router.urls)),
 ]
 

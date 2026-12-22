@@ -1,4 +1,4 @@
-/** First run (Spec §8.2, §11.3.1, FR-AUTH-12): admin → first domain + perimeter → demo data (parked). */
+/** First run (Spec §8.2, §11.3.1, FR-AUTH-12): admin → first domain + perimeter → demo data (FR-PLT-10). */
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { message, setError, superValidate } from 'sveltekit-superforms';
 import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
@@ -13,12 +13,18 @@ function stepOf(url: URL): 1 | 2 | 3 {
 	return step === 2 || step === 3 ? step : 1;
 }
 
-export const load: PageServerLoad = async ({ url, locals, fetch }) => {
+export const load: PageServerLoad = async (event) => {
+	const { url, locals, fetch } = event;
 	const step = stepOf(url);
 	if (step > 1) {
 		// Steps 2–3 run as the administrator just created.
 		if (!locals.user?.is_admin) redirect(303, '/login');
-		return { step, available: true, admin: null, domain: await superValidate(zod4(domainSchema)) };
+		let demo: { enabled: boolean; loaded: boolean } | null = null;
+		if (step === 3) {
+			const res = await api(event, '/settings/demo-data/');
+			demo = res.ok ? await readJson<{ enabled: boolean; loaded: boolean }>(res) : null;
+		}
+		return { step, available: true, admin: null, domain: await superValidate(zod4(domainSchema)), demo };
 	}
 	const res = await backend(null, '/iam/first-run/', {}, fetch).catch(() => null);
 	const available = Boolean(res?.ok && (await readJson<{ available: boolean }>(res))?.available);
@@ -77,5 +83,15 @@ export const actions: Actions = {
 			return message(form, formErrors.join(' ') || m.non_field_error(), { status: 400 });
 		}
 		redirect(303, '/first-run?step=3');
+	},
+
+	demo: async (event: RequestEvent) => {
+		const res = await api(event, '/settings/demo-data/', { method: 'POST' });
+		if (!res.ok) {
+			const { formErrors, fieldErrors } = splitErrors(await readJson<ApiErrors>(res));
+			const text = [...formErrors, ...Object.values(fieldErrors).flat()].join(' ') || m.non_field_error();
+			return fail(res.status >= 500 ? 502 : res.status, { demoError: text });
+		}
+		redirect(303, '/analytics?welcome=1');
 	}
 };
