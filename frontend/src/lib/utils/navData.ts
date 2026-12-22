@@ -42,7 +42,17 @@ export const NAV: NavGroup[] = [
 		]
 	},
 	{ id: 'risk', label: () => m.nav_group_risk(), items: [] },
-	{ id: 'controls', label: () => m.nav_group_controls(), items: [] },
+	{
+		id: 'controls',
+		label: () => m.nav_group_controls(),
+		items: [
+			{
+				href: '/applied-controls',
+				label: () => m.model_appliedcontrol_plural(),
+				model: 'appliedcontrol'
+			}
+		]
+	},
 	{
 		id: 'catalog',
 		label: () => m.nav_group_catalog(),

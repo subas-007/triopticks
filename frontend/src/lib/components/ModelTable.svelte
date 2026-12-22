@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getModel, labelOf, rowCan, type UrlModel } from '#lib/utils/crud.ts';
+	import { getModel, labelOf, rowCan, type ColumnDef, type UrlModel } from '#lib/utils/crud.ts';
 	import { formatValue } from '#lib/utils/format.ts';
 	import type { ApiObject, Choice, Page } from '#lib/types.ts';
 	import EmptyState from './EmptyState.svelte';
@@ -77,7 +77,12 @@
 		const f = def.filters.find((x) => x.field === field);
 		if (f?.kind === 'bool') return value === 'true' ? m.yes() : m.no();
 		const list = f?.kind === 'choice' ? choices[f.choices ?? ''] : filterOptions[field];
-		return list?.find((c) => c.value === value)?.label ?? value;
+		return list?.find((c) => String(c.value) === value)?.label ?? value;
+	}
+
+	/** A column whose `danger` flag is set on this row (e.g. an overdue ETA). */
+	function flagged(col: ColumnDef, row: ApiObject): boolean {
+		return Boolean(col.danger && row[col.danger.field]);
 	}
 
 	const from = $derived(rows && rows.count ? offset + 1 : 0);
@@ -222,13 +227,16 @@
 					{#each rows.results as row (row.id)}
 						<tr class="border-b border-border last:border-0 hover:bg-page">
 							{#each def.columns as col, i (col.field)}
-								<td class="h-11 px-4 text-text">
+								<td class="h-11 px-4 {flagged(col, row) ? 'font-medium text-danger-text' : 'text-text'}">
 									{#if i === 0}
 										<a class="link font-medium" href="/{urlModel}/{row.id}">
 											{formatValue(col, row[col.field], choices)}
 										</a>
 									{:else}
 										{formatValue(col, row[col.field], choices)}
+									{/if}
+									{#if flagged(col, row)}
+										<span class="ml-1 text-xs">({col.danger?.label()})</span>
 									{/if}
 								</td>
 							{/each}

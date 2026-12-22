@@ -1,9 +1,9 @@
-import { error, fail, type RequestEvent } from '@sveltejs/kit';
+import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
 import { deleteAction, getJson, loadChoices, modelOr404 } from '#lib/server/crud.ts';
 import { labelOf } from '#lib/utils/crud.ts';
-import type { ApiErrors, ApiObject } from '#lib/types.ts';
+import type { ApiErrors, ApiObject, Choice, Page } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,10 +24,27 @@ export const load: PageServerLoad = async (event) => {
 		if (res.ok) tree = await readJson<{ children: unknown[] }>(res);
 		else treeError = m.load_failed();
 	}
+	// Related tables (Spec §11.2): each loads on its own; a failure shows in that table only.
+	const related = await Promise.all(
+		(def.related ?? []).map(async (rel) => {
+			const res = await api(event, `/${rel.endpoint}/?${rel.param}=${event.params.id}&limit=100`);
+			const page = res.ok ? await readJson<Page<ApiObject>>(res) : null;
+			return { id: rel.id, rows: page?.results ?? [], count: page?.count ?? 0, failed: !res.ok };
+		})
+	);
+	const relatedChoiceKeys = new Set(
+		(def.related ?? []).flatMap((rel) => rel.columns.map((c) => c.choices).filter(Boolean) as string[])
+	);
+	for (const key of relatedChoiceKeys) {
+		if (choices[key]) continue;
+		const res = await api(event, `/${key}/`);
+		choices[key] = res.ok ? ((await readJson<Choice[]>(res)) ?? []) : [];
+	}
 	return {
 		urlModel: def.urlModel,
 		obj,
 		choices,
+		related,
 		tree,
 		treeError,
 		title: name,
@@ -47,6 +64,16 @@ export const actions: Actions = {
 	delete: (event) => deleteAction(event, modelOr404(event.params.model)),
 	deactivate: (event) => post(event, `/users/${event.params.id}/deactivate/`),
 	activate: (event) => post(event, `/users/${event.params.id}/activate/`),
+	duplicate: async (event) => {
+		const def = modelOr404(event.params.model);
+		if (!def.duplicate) error(404, m.error_404_title());
+		const res = await api(event, `/${def.endpoint}/${event.params.id}/duplicate/`, { method: 'POST' });
+		const body = await readJson<ApiObject & ApiErrors>(res);
+		if (res.ok && body?.id) redirect(303, `/${def.urlModel}/${String(body.id)}`);
+		const { formErrors, fieldErrors } = splitErrors((body ?? {}) as ApiErrors);
+		const text = [...formErrors, ...Object.values(fieldErrors).flat()].join(' ') || m.error_403_body();
+		return fail(res.status >= 500 ? 502 : res.status, { actionError: text });
+	},
 	members: async (event) => {
 		const data = await event.request.formData();
 		const add = data.getAll('add').map(String).filter(Boolean);

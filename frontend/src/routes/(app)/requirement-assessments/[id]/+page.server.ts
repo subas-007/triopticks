@@ -4,6 +4,7 @@ import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
 import { getJson } from '#lib/server/crud.ts';
+import { gapAction, gapForm } from '#lib/server/gap.ts';
 import type { ApiErrors, ApiObject, Choice, Ref } from '#lib/types.ts';
 import { requirementSchema, type RequirementForm } from './schema.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -15,6 +16,7 @@ const FIELDS = [
 	'is_scored',
 	'score',
 	'observation',
+	'applied_controls',
 	'review_state',
 	'review_observation'
 ];
@@ -28,19 +30,24 @@ export const load: PageServerLoad = async (event) => {
 	if (!UUID.test(event.params.id)) error(404, m.error_404_title());
 	const ra = await getJson<ApiObject>(event, `/requirement-assessments/${event.params.id}/`);
 	const audit = ra.compliance_assessment as Ref;
-	const [node, auditObj, results, statuses, reviewStates] = await Promise.all([
+	const [node, auditObj, results, statuses, reviewStates, priorities] = await Promise.all([
 		getJson<ApiObject>(event, `/requirement-nodes/${(ra.requirement as Ref).id}/`),
 		getJson<ApiObject>(event, `/compliance-assessments/${audit.id}/`),
 		choices(event, 'result'),
 		choices(event, 'status'),
-		choices(event, 'review_state')
+		choices(event, 'review_state'),
+		api(event, '/applied-controls/priority/').then(async (r) =>
+			r.ok ? ((await readJson<Choice[]>(r)) ?? []) : []
+		)
 	]);
+	const controls = (ra.applied_controls as Ref[] | undefined) ?? [];
 	const values: RequirementForm = {
 		result: String(ra.result),
 		status: String(ra.status),
 		is_scored: Boolean(ra.is_scored),
 		score: typeof ra.score === 'number' ? ra.score : null,
 		observation: String(ra.observation ?? ''),
+		applied_controls: controls.map((c) => c.id),
 		review_state: String(ra.review_state ?? ''),
 		review_observation: String(ra.review_observation ?? '')
 	};
@@ -59,7 +66,10 @@ export const load: PageServerLoad = async (event) => {
 		results,
 		statuses,
 		reviewStates,
+		priorities: priorities.map((p) => ({ value: String(p.value), label: p.label })),
+		controls,
 		form: await superValidate(values, zod4(requirementSchema), { errors: false }),
+		gapForm: await gapForm(),
 		title,
 		crumbs: [
 			{ label: m.model_complianceassessment_plural(), href: '/compliance-assessments' },
@@ -70,7 +80,8 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
-	default: async (event) => {
+	gap: (event) => gapAction(event, `/requirement-assessments/${event.params.id}/create-applied-control/`),
+	save: async (event) => {
 		const form = await superValidate(event.request, zod4(requirementSchema));
 		if (!form.valid) return fail(400, { form });
 		const payload = { ...form.data, score: form.data.is_scored ? form.data.score : null };
@@ -81,7 +92,7 @@ export const actions: Actions = {
 		if (res.ok) return message(form, { type: 'success', text: m.updated() });
 		const { formErrors, fieldErrors } = splitErrors(await readJson<ApiErrors>(res));
 		for (const [field, errors] of Object.entries(fieldErrors)) {
-			if (FIELDS.includes(field)) setError(form, field as keyof RequirementForm, errors);
+			if (FIELDS.includes(field)) setError(form, field as never, errors);
 			else formErrors.push(...errors);
 		}
 		const status = (res.status >= 500 ? 502 : res.status) as 400;

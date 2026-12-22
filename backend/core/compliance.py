@@ -13,8 +13,9 @@ from core.models import ComplianceAssessment, RequirementAssessment
 from core.services import next_ref_id
 from library.models import Framework
 
-# FR-CMP-04: what a baseline copies per requirement (applied controls and evidences join in 2.6/2.8).
+# FR-CMP-04: what a baseline copies per requirement: these fields, then these links.
 BASELINE_FIELDS = ("result", "status", "score", "is_scored", "observation")
+BASELINE_LINKS = ("applied_controls",)
 
 
 def framework_groups(framework: Framework) -> list[str]:
@@ -79,7 +80,29 @@ def create_audit(data: dict[str, Any], baseline: ComplianceAssessment | None = N
                 setattr(ra, field, getattr(source, field))
         rows.append(ra)
     RequirementAssessment.objects.bulk_create(rows)
+    if copied:
+        copy_links({ra.requirement_id: ra for ra in rows}, copied)
     return audit
+
+
+def copy_links(targets: dict[Any, RequirementAssessment], sources: dict[Any, RequirementAssessment]) -> None:
+    """FR-CMP-04: the baseline's linked controls (and evidences) per requirement, in bulk."""
+    source_ids = [ra.pk for ra in sources.values()]
+    for name in BASELINE_LINKS:
+        field: Any = RequirementAssessment._meta.get_field(name)
+        through = field.remote_field.through
+        own = field.m2m_column_name()  # the requirement assessment column
+        rel = field.m2m_reverse_name()  # the linked object column
+        by_source: dict[Any, list[Any]] = {}
+        for ra_id, linked_id in through.objects.filter(**{f"{own}__in": source_ids}).values_list(own, rel):
+            by_source.setdefault(ra_id, []).append(linked_id)
+        rows = [
+            through(**{own: targets[req].pk, rel: linked_id})
+            for req, source in sources.items()
+            if req in targets
+            for linked_id in by_source.get(source.pk, [])
+        ]
+        through.objects.bulk_create(rows, ignore_conflicts=True)
 
 
 def apply_groups(audit: ComplianceAssessment) -> None:

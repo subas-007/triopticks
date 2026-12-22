@@ -11,6 +11,10 @@
 	import SegmentedControl from '#lib/components/fields/SegmentedControl.svelte';
 	import Select from '#lib/components/fields/Select.svelte';
 	import TextArea from '#lib/components/fields/TextArea.svelte';
+	import AutocompleteSelect from '#lib/components/fields/AutocompleteSelect.svelte';
+	import GapControlModal from '#lib/components/Modals/GapControlModal.svelte';
+	import { getModel, labelOf } from '#lib/utils/crud.ts';
+	import type { GapMessage } from '#lib/utils/gap.ts';
 	import { requirementSchema } from './schema.ts';
 
 	/** Requirement page (Spec §11.3 item 3, FR-UI-04): Ctrl/Cmd+S saves; leaving with changes asks first. */
@@ -38,6 +42,24 @@
 		data.reviewStates.map((o) => (o.value === '' ? { ...o, label: m.ca_review_none() } : o))
 	);
 	const resultLabel = $derived(data.results.find((r) => r.value === data.ra.result)?.label ?? '');
+	const controlsDef = getModel('applied-controls')!;
+	let gapOpen = $state(false);
+	let created = $state<Record<string, string>>({});
+	const controlRefs = $derived({
+		...Object.fromEntries(data.controls.map((c) => [c.id, c.str])),
+		...created
+	});
+	const rights = $derived((data.ra.permissions ?? {}) as Record<string, boolean>);
+	// §7.10: offered for a gap, i.e. a (partially) non-compliant result as currently chosen.
+	const isGap = $derived($form.result === 'non_compliant' || $form.result === 'partially_compliant');
+
+	function onGapSaved(msg: GapMessage) {
+		toast.success(msg.text);
+		if (msg.id && !$form.applied_controls.includes(msg.id)) {
+			created = { ...created, [msg.id]: msg.str ?? msg.id };
+			$form.applied_controls = [...$form.applied_controls, msg.id];
+		}
+	}
 	const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value : m.none());
 
 	function onKeydown(event: KeyboardEvent) {
@@ -93,6 +115,7 @@
 			</p>
 			<form
 				method="POST"
+				action="?/save"
 				novalidate
 				class="flex flex-col gap-4"
 				bind:this={formElement}
@@ -155,6 +178,35 @@
 					/>
 				</fieldset>
 
+				<fieldset disabled={!canChange} class="flex flex-col gap-3 border-t border-border pt-4">
+					<legend class="float-left text-sm font-semibold text-text">{m.ca_controls_title()}</legend>
+					<AutocompleteSelect
+						name="applied_controls"
+						label={m.model_appliedcontrol_plural()}
+						multiple
+						bind:value={$form.applied_controls}
+						endpoint="/fe-api/applied-controls/"
+						toOption={(o) => ({ value: String(o.id), label: labelOf(controlsDef, o) })}
+						refs={controlRefs}
+						hint={m.ca_controls_hint()}
+						errors={$errors.applied_controls as string[] | undefined}
+					/>
+					{#if data.controls.length}
+						<ul class="flex flex-col gap-1 text-sm">
+							{#each data.controls as control (control.id)}
+								<li><a class="link" href="/applied-controls/{control.id}">{control.str}</a></li>
+							{/each}
+						</ul>
+					{/if}
+					{#if canChange && rights.create_control && isGap}
+						<div>
+							<button type="button" class="btn-secondary" onclick={() => (gapOpen = true)}>
+								{m.gap_open()}
+							</button>
+						</div>
+					{/if}
+				</fieldset>
+
 				<fieldset disabled={!canChange} class="flex flex-col gap-4 border-t border-border pt-4">
 					<legend class="float-left text-sm font-semibold text-text">{m.ca_review_title()}</legend>
 					<Select
@@ -184,3 +236,13 @@
 		</section>
 	{/if}
 </div>
+
+{#if rights.create_control}
+	<GapControlModal
+		bind:open={gapOpen}
+		data={data.gapForm}
+		action="?/gap"
+		priorities={data.priorities}
+		onsaved={onGapSaved}
+	/>
+{/if}

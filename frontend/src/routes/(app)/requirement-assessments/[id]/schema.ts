@@ -9,6 +9,7 @@ export const requirementSchema = z
 		is_scored: z.boolean().default(false),
 		score: z.number().int().nullable().default(null),
 		observation: z.string().default(''),
+		applied_controls: z.array(z.string()).default([]),
 		review_state: z.string().default(''),
 		review_observation: z.string().default('')
 	})

@@ -46,8 +46,21 @@
 		<dl class="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-[12rem_1fr]">
 			{#each def.detail as col (col.field)}
 				<dt class="text-sm font-medium text-text-muted">{col.label()}</dt>
-				<dd class="text-sm break-words whitespace-pre-line text-text">
-					{formatValue(col, obj[col.field], choices)}
+				<dd
+					class="text-sm break-words whitespace-pre-line {col.danger && obj[col.danger.field]
+						? 'font-medium text-danger-text'
+						: 'text-text'}"
+				>
+					{#if col.kind === 'link' && typeof obj[col.field] === 'string' && obj[col.field]}
+						<a class="link" href={String(obj[col.field])} target="_blank" rel="noopener noreferrer">
+							{obj[col.field]}
+						</a>
+					{:else}
+						{formatValue(col, obj[col.field], choices)}
+					{/if}
+					{#if col.danger && obj[col.danger.field]}
+						<span class="ml-1 text-xs">({col.danger.label()})</span>
+					{/if}
 				</dd>
 			{/each}
 		</dl>

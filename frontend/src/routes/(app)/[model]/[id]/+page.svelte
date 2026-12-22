@@ -11,8 +11,9 @@
 	import RiskMatrixGrid, { isDrawable, type MatrixDefinition } from '#lib/components/RiskMatrixGrid.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getModel, labelOf } from '#lib/utils/crud.ts';
-	import type { Ref } from '#lib/types.ts';
+	import { getModel, labelOf, type RelatedDef } from '#lib/utils/crud.ts';
+	import { formatValue } from '#lib/utils/format.ts';
+	import type { ApiObject, Ref } from '#lib/types.ts';
 
 	let { data, form } = $props();
 	const def = $derived(getModel(data.urlModel)!);
@@ -32,15 +33,23 @@
 
 	const done = (text: string) => () => {
 		return async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
-			if (result.type === 'success') toast.success(text);
+			// A duplicate answers with a redirect to the copy; the toast follows the server's answer.
+			if (result.type === 'success' || result.type === 'redirect') toast.success(text);
 			await update();
 		};
 	};
+	const relatedRows = (id: string) => data.related.find((r) => r.id === id);
+	const objRights = $derived((data.obj.permissions ?? {}) as Record<string, boolean>);
 </script>
 
 {#key data.obj.id}
 	<DetailView urlModel={data.urlModel} obj={data.obj} choices={data.choices}>
 		{#snippet actions()}
+			{#if def.duplicate && objRights.duplicate}
+				<form method="POST" action="?/duplicate" {@attach fromAction(enhance, () => done(m.duplicated()))}>
+					<button type="submit" class="btn-secondary">{m.duplicate()}</button>
+				</form>
+			{/if}
 			{#if def.activation && data.obj.permissions?.change && !isSelf}
 				<form
 					method="POST"
@@ -90,6 +99,10 @@
 				{/if}
 			</section>
 		{/if}
+
+		{#each def.related ?? [] as rel (rel.id)}
+			{@render relatedTable(rel, relatedRows(rel.id))}
+		{/each}
 
 		{#if def.members}
 			<section aria-labelledby="members-heading" class="card">
@@ -172,3 +185,50 @@
 		{/if}
 	</DetailView>
 {/key}
+
+{#snippet relatedTable(rel: RelatedDef, loaded: { rows: ApiObject[]; failed: boolean } | undefined)}
+	<section aria-labelledby="related-{rel.id}-heading" class="card">
+		<h2
+			id="related-{rel.id}-heading"
+			class="border-b border-border px-4 py-3 text-base font-semibold text-text"
+		>
+			{rel.title()}
+		</h2>
+		{#if loaded?.failed}
+			<div class="p-4">
+				<ErrorBanner messages={m.load_failed()} onretry={() => goto(page.url.href, { refreshAll: true })} />
+			</div>
+		{:else if loaded?.rows.length}
+			<div class="overflow-x-auto">
+				<table class="w-full text-left text-sm">
+					<thead class="border-b border-border bg-page text-text-muted">
+						<tr>
+							{#each rel.columns as col (col.field)}
+								<th scope="col" class="h-10 px-4 font-medium">{col.label()}</th>
+							{/each}
+						</tr>
+					</thead>
+					<tbody>
+						{#each loaded.rows as row (row.id)}
+							<tr class="border-b border-border last:border-0 hover:bg-page">
+								{#each rel.columns as col, i (col.field)}
+									<td class="h-11 px-4 text-text">
+										{#if i === 0}
+											<a class="link font-medium" href="{rel.href}/{row.id}">
+												{formatValue(col, row[col.field], data.choices)}
+											</a>
+										{:else}
+											{formatValue(col, row[col.field], data.choices)}
+										{/if}
+									</td>
+								{/each}
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<EmptyState title={m.empty_title({ name: rel.title().toLowerCase() })} body={rel.empty()} />
+		{/if}
+	</section>
+{/snippet}

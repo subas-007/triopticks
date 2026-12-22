@@ -119,12 +119,26 @@ def _audit_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
     }
 
 
+def _control_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.models import AppliedControl
+
+    folder = world["corp"] if scope == "in" else world["other"]
+    obj = AppliedControl.objects.create(name=f"C-{scope}", folder=folder, ref_id=f"AC-{scope}")
+    return {
+        "detail": f"/api/applied-controls/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/applied-controls/",
+        "create": {"name": f"New-{scope}", "folder": str(folder.pk)},
+    }
+
+
 CASES = {
     "perimeter": _perimeter_case,
     "usergroup": _group_case,
     "folder": _folder_case,
     "roleassignment": _ra_case,
     "complianceassessment": _audit_case,
+    "appliedcontrol": _control_case,
 }
 
 

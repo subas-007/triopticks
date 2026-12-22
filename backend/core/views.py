@@ -17,7 +17,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api import BaseModelSerializer, BaseModelViewSet, ScopedRelatedField, choices_payload
-from core.models import ComplianceAssessment, FilteringLabel, Perimeter, RequirementAssessment
+from core.models import (
+    AppliedControl,
+    ComplianceAssessment,
+    FilteringLabel,
+    Perimeter,
+    RequirementAssessment,
+)
 from core.pagination import DefaultPagination
 from core.services import next_ref_id
 from iam import rbac
@@ -204,9 +210,26 @@ CHOICE_FIELDS: dict[str, tuple[Any, str]] = {
     "requirement-assessments/status": (RequirementAssessment, "status"),
     "requirement-assessments/result": (RequirementAssessment, "result"),
     "requirement-assessments/review_state": (RequirementAssessment, "review_state"),
+    "applied-controls/status": (AppliedControl, "status"),
+    "applied-controls/priority": (AppliedControl, "priority"),
+    "applied-controls/effort": (AppliedControl, "effort"),
+    "applied-controls/control_impact": (AppliedControl, "control_impact"),
+    "applied-controls/category": (AppliedControl, "category"),
+    "applied-controls/csf_function": (AppliedControl, "csf_function"),
     "reference-controls/category": (ReferenceControl, "category"),
     "reference-controls/csf_function": (ReferenceControl, "csf_function"),
     "requirement-nodes/importance": (RequirementNode, "importance"),
+}
+
+
+# Computed values with a fixed vocabulary (no model field behind them).
+STATIC_CHOICES: dict[str, list[tuple[str, str]]] = {
+    "applied-controls/quadrant": [
+        ("quick_win", "Quick win"),
+        ("major_project", "Major project"),
+        ("fill_in", "Fill-in"),
+        ("questionable", "Questionable"),
+    ],
 }
 
 
@@ -222,5 +245,9 @@ class ChoicesView(APIView):
         }
     )
     def get(self, request: Request) -> Response:
+        if self.resource_field in STATIC_CHOICES:
+            return Response(
+                [{"value": v, "label": label} for v, label in STATIC_CHOICES[self.resource_field]]
+            )
         model, field = CHOICE_FIELDS[self.resource_field]
         return Response(choices_payload(model, field))

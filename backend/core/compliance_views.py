@@ -8,13 +8,21 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from core import compliance
 from core.api import BaseModelSerializer, BaseModelViewSet, Conflict, ScopedRelatedField
-from core.models import ComplianceAssessment, FilteringLabel, Perimeter, RequirementAssessment
+from core.control_views import AppliedControlSerializer, GapControlSerializer, create_gap_control
+from core.models import (
+    AppliedControl,
+    ComplianceAssessment,
+    FilteringLabel,
+    Perimeter,
+    RequirementAssessment,
+)
+from iam import rbac
 from iam.models import Folder, User
 from library.models import Framework, RequirementNode
 from library.views import RequirementNodeSerializer, nest
@@ -321,6 +329,7 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
     ref_id = serializers.CharField(source="requirement.ref_id", read_only=True)
     name = serializers.CharField(source="requirement.name", read_only=True)
     assessable = serializers.BooleanField(source="requirement.assessable", read_only=True)
+    applied_controls = ScopedRelatedField(model=AppliedControl, many=True, required=False)
 
     class Meta:
         model = RequirementAssessment
@@ -342,6 +351,7 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
             "selected",
             "review_state",
             "review_observation",
+            "applied_controls",
             "created_at",
             "updated_at",
         )
@@ -370,8 +380,15 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
 
     model = RequirementAssessment
     serializer_class = RequirementAssessmentSerializer
-    http_method_names = ("get", "patch", "put", "head", "options")
-    filterset_fields: ClassVar = ["compliance_assessment", "result", "status", "selected", "review_state"]
+    http_method_names = ("get", "post", "patch", "put", "head", "options")
+    filterset_fields: ClassVar = [
+        "compliance_assessment",
+        "result",
+        "status",
+        "selected",
+        "review_state",
+        "applied_controls",
+    ]
     search_fields: ClassVar = ["requirement__ref_id", "requirement__name", "observation"]
     ordering_fields: ClassVar = ["requirement__order_id", "result", "status", "updated_at"]
     ordering: ClassVar = ["compliance_assessment", "requirement__order_id"]
@@ -381,17 +398,46 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
             super()
             .get_queryset()
             .select_related("folder", "compliance_assessment", "requirement", "requirement__framework")
+            .prefetch_related("applied_controls")
         )
+
+    permission_overrides: ClassVar = {"create_applied_control": "change_requirementassessment"}
+
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        # Requirement assessments are made with their audit (FR-CMP-01); POST serves actions only.
+        raise MethodNotAllowed("POST")
 
     def check_object_permissions(self, request: Request, obj: Any) -> None:
         super().check_object_permissions(request, obj)
-        if self.action in {"update", "partial_update"} and obj.compliance_assessment.is_locked:
+        if (
+            self.action in {"update", "partial_update", "create_applied_control"}
+            and obj.compliance_assessment.is_locked
+        ):
             raise PermissionDenied(AUDIT_LOCKED)
+
+    @extend_schema(
+        request=GapControlSerializer,
+        responses={201: AppliedControlSerializer},
+        summary="Create a to-do control in the audit's domain and link it to this requirement",
+    )
+    @action(detail=True, methods=["post"], url_path="create-applied-control")
+    def create_applied_control(self, request: Request, pk: str | None = None) -> Response:
+        """FR-CMP-13 / §7.10: gap → remediation, atomically."""
+        ra = self.get_object()
+        if not ra.requirement.assessable:
+            raise ValidationError(SECTION_NOT_ASSESSABLE)
+        return create_gap_control(self, request, ra, ra.applied_controls, ra.compliance_assessment.folder)
 
     def object_permissions(self, obj: Any) -> dict[str, bool]:
         rights = super().object_permissions(obj)
         locked = obj.compliance_assessment.is_locked
+        change = rights["change"] and not locked and obj.requirement.assessable
         return {
-            "change": rights["change"] and not locked and obj.requirement.assessable,
+            "change": change,
             "delete": False,
+            # §7.10: change here and add_appliedcontrol in the audit's domain.
+            "create_control": change
+            and rbac.is_access_allowed(
+                self.request.user, "add_appliedcontrol", obj.compliance_assessment.folder
+            ),
         }

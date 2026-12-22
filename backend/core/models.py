@@ -9,6 +9,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from core.base_models import AbstractBaseModel, FolderMixin, NameDescriptionMixin
+from library.models import ReferenceControl
 
 
 class Perimeter(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
@@ -139,6 +140,10 @@ class RequirementAssessment(AbstractBaseModel, FolderMixin):
     review_observation = models.TextField(blank=True, default="")
     review_state = models.CharField(max_length=20, choices=ReviewState.choices, blank=True, default="")
     answers = models.JSONField(null=True, blank=True)
+    # FR-CTL-06: one control may serve many requirements (and risk scenarios).
+    applied_controls = models.ManyToManyField(
+        "core.AppliedControl", blank=True, related_name="requirement_assessments"
+    )
 
     class Meta:
         ordering: ClassVar = ["requirement__order_id"]
@@ -150,3 +155,71 @@ class RequirementAssessment(AbstractBaseModel, FolderMixin):
 
     def __str__(self) -> str:
         return str(self.requirement)
+
+
+class AppliedControl(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
+    """A control the organisation runs or plans (Spec §6.6). Linked from requirements and risks."""
+
+    REF_ID_PREFIX: ClassVar[str] = "AC"
+
+    class Status(models.TextChoices):
+        UNDEFINED = "--", "Undefined"
+        TO_DO = "to_do", "To do"
+        IN_PROGRESS = "in_progress", "In progress"
+        ON_HOLD = "on_hold", "On hold"
+        ACTIVE = "active", "Active"
+        DEGRADED = "degraded", "Degraded"
+        DEPRECATED = "deprecated", "Deprecated"
+
+    class Priority(models.IntegerChoices):
+        P1 = 1, "P1"
+        P2 = 2, "P2"
+        P3 = 3, "P3"
+        P4 = 4, "P4"
+
+    class Effort(models.TextChoices):
+        XS = "XS", "Extra small"
+        S = "S", "Small"
+        M = "M", "Medium"
+        L = "L", "Large"
+        XL = "XL", "Extra large"
+
+    class Impact(models.IntegerChoices):
+        VERY_LOW = 1, "Very low"
+        LOW = 2, "Low"
+        MEDIUM = 3, "Medium"
+        HIGH = 4, "High"
+        VERY_HIGH = 5, "Very high"
+
+    # "Done" statuses (§6.6): never overdue, never upcoming.
+    DONE_STATUSES: ClassVar[tuple[str, ...]] = (Status.ACTIVE, Status.DEPRECATED)
+
+    ref_id = models.CharField(max_length=100, blank=True, default="")
+    reference_control = models.ForeignKey(
+        "library.ReferenceControl", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    category = models.CharField(
+        max_length=20, choices=ReferenceControl.Category.choices, blank=True, default=""
+    )
+    csf_function = models.CharField(
+        max_length=20, choices=ReferenceControl.CsfFunction.choices, blank=True, default=""
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.UNDEFINED)
+    priority = models.PositiveSmallIntegerField(choices=Priority.choices, null=True, blank=True)
+    effort = models.CharField(max_length=2, choices=Effort.choices, blank=True, default="")
+    control_impact = models.PositiveSmallIntegerField(choices=Impact.choices, null=True, blank=True)
+    eta = models.DateField(null=True, blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
+    link = models.URLField(max_length=2048, blank=True, default="")
+    cost = models.JSONField(null=True, blank=True)
+    progress_field = models.PositiveSmallIntegerField(default=0)
+    owner = models.ManyToManyField("iam.User", blank=True, related_name="+")
+    filtering_labels = models.ManyToManyField("core.FilteringLabel", blank=True, related_name="+")
+    observation = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering: ClassVar = ["ref_id"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("folder", Lower("name"), name="core_appliedcontrol_unique_name_ci")
+        ]

@@ -63,7 +63,7 @@ export function toFormValues(
 	const values: Record<string, unknown> = {};
 	const refs: Record<string, string> = {};
 	for (const field of formFields(def, 'edit')) {
-		const raw = obj[field.name];
+		const raw = field.path ? nested(obj, field.path) : obj[field.name];
 		if (field.kind === 'fk') {
 			values[field.name] = isRef(raw) ? raw.id : '';
 			if (isRef(raw)) refs[raw.id] = raw.str;
@@ -89,8 +89,16 @@ export function toPayload(
 	data: Record<string, unknown>
 ): Record<string, unknown> {
 	const payload: Record<string, unknown> = {};
+	const groups: Record<string, Record<string, unknown>> = {};
 	for (const field of formFields(def, mode)) {
 		const value = data[field.name];
+		if (field.path) {
+			// Members of a JSON field travel together: {cost: {build, run}}; all empty clears it on edit.
+			const [key, member] = field.path;
+			groups[key] ??= {};
+			if (value !== '' && value !== undefined && value !== null) groups[key][member] = value;
+			continue;
+		}
 		if (value === '' || value === undefined) {
 			// Clearing a text on edit is a change; an optional nullable FK is sent as null.
 			if (mode === 'edit' && (field.kind === 'text' || field.kind === 'textarea')) payload[field.name] = '';
@@ -100,5 +108,14 @@ export function toPayload(
 		}
 		payload[field.name] = value;
 	}
+	for (const [key, members] of Object.entries(groups)) {
+		if (Object.keys(members).length) payload[key] = members;
+		else if (mode === 'edit') payload[key] = null;
+	}
 	return payload;
+}
+
+function nested(obj: ApiObject, [key, member]: [string, string]): unknown {
+	const holder = obj[key];
+	return holder && typeof holder === 'object' ? (holder as Record<string, unknown>)[member] : undefined;
 }

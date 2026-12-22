@@ -5,8 +5,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
 from core.compliance_views import ComplianceAssessmentViewSet, RequirementAssessmentViewSet
+from core.control_views import AppliedControlViewSet
 from core.views import (
     CHOICE_FIELDS,
+    STATIC_CHOICES,
     AuditLogView,
     BuildView,
     ChoicesView,
@@ -41,6 +43,7 @@ router.register("folders", FolderViewSet, basename="folders")
 router.register("perimeters", PerimeterViewSet, basename="perimeters")
 router.register("compliance-assessments", ComplianceAssessmentViewSet, basename="compliance-assessments")
 router.register("requirement-assessments", RequirementAssessmentViewSet, basename="requirement-assessments")
+router.register("applied-controls", AppliedControlViewSet, basename="applied-controls")
 router.register("users", UserViewSet, basename="users")
 router.register("user-groups", UserGroupViewSet, basename="user-groups")
 router.register("roles", RoleViewSet, basename="roles")
@@ -58,7 +61,7 @@ router.register("risk-matrices", RiskMatrixViewSet, basename="risk-matrices")
 
 choice_patterns = [
     path(f"{key}/", ChoicesView.as_view(resource_field=key), name=f"choices-{key.replace('/', '-')}")
-    for key in CHOICE_FIELDS
+    for key in [*CHOICE_FIELDS, *STATIC_CHOICES]
 ]
 
 urlpatterns = [

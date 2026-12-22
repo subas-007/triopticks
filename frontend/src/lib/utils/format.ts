@@ -39,8 +39,17 @@ export function formatScore(value: unknown): string {
 	);
 }
 
+function formatAmount(value: unknown): string {
+	return typeof value === 'number' ? new Intl.NumberFormat(getLocale()).format(value) : '0';
+}
+
 export function formatValue(col: ColumnDef, value: unknown, choices: Record<string, Choice[]> = {}): string {
 	switch (col.kind) {
+		case 'cost': {
+			if (!value || typeof value !== 'object') return m.none();
+			const cost = value as { build?: unknown; run?: unknown };
+			return m.cost_value({ build: formatAmount(cost.build), run: formatAmount(cost.run) });
+		}
 		case 'fk':
 			return refStr(value) || m.none();
 		case 'm2m':
@@ -56,7 +65,7 @@ export function formatValue(col: ColumnDef, value: unknown, choices: Record<stri
 		case 'percent':
 			return formatPercent(value);
 		case 'choice': {
-			const found = choices[col.choices ?? '']?.find((c) => c.value === value);
+			const found = choices[col.choices ?? '']?.find((c) => String(c.value) === String(value));
 			return found?.label ?? (value ? String(value) : m.none());
 		}
 		default:

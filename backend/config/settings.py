@@ -165,6 +165,14 @@ SPECTACULAR_SETTINGS = {
 ADMIN_EMAIL = env_str("ADMIN_EMAIL")
 ADMIN_PASSWORD = env_str("ADMIN_PASSWORD")
 DEMO_DATA_ENABLED = env_bool("DEMO_DATA_ENABLED", False)
+DEMO_PASSWORD = env_str("DEMO_PASSWORD")
+# ADR-0006: lets E2E tests move the clock. Never set in production images.
+E2E_CLOCK_ENABLED = env_bool("E2E_CLOCK_ENABLED", False)
+
+# --- Evidence files (Spec §6.6, LG-16) -------------------------------------------
+ATTACHMENT_MAX_SIZE_MB = env_int("ATTACHMENT_MAX_SIZE_MB", 25)
+# Private storage: outside STATIC_ROOT and never routed by Caddy or Django URLs.
+ATTACHMENT_ROOT = Path(env_str("ATTACHMENT_ROOT", str(BASE_DIR / "db" / "attachments")))
 
 # --- Logging -------------------------------------------------------------------
 LOGGING = build_logging(env_str("LOG_LEVEL", "INFO").upper(), env_str("LOG_FORMAT", "plain").lower())

@@ -36,9 +36,12 @@ export interface FieldDef {
 	nullable?: boolean;
 	/** Extra query for the options endpoint, e.g. `content_type=DO`. */
 	optionsQuery?: string;
+	/** A member of a JSON object field, e.g. `['cost', 'build']` (sent as `{cost: {build, run}}`). */
+	path?: [string, string];
 }
 
-export type ColumnKind = 'text' | 'fk' | 'm2m' | 'bool' | 'date' | 'day' | 'percent' | 'choice' | 'codenames';
+export type ColumnKind =
+	'text' | 'fk' | 'm2m' | 'bool' | 'date' | 'day' | 'percent' | 'choice' | 'codenames' | 'link' | 'cost';
 
 export interface ColumnDef {
 	field: string;
@@ -47,6 +50,21 @@ export interface ColumnDef {
 	/** Ordering key the API accepts; absent = not sortable. */
 	sort?: string;
 	choices?: string;
+	/** A boolean field of the row; when true the cell shows as a warning, with its label as text. */
+	danger?: { field: string; label: () => string };
+}
+
+/** A table of related objects on a detail page (Spec §11.2 DetailView). */
+export interface RelatedDef {
+	id: string;
+	title: () => string;
+	empty: () => string;
+	/** API endpoint listing them, filtered by `param=<this object's id>`. */
+	endpoint: string;
+	param: string;
+	columns: ColumnDef[];
+	/** The page each row opens. */
+	href: string;
 }
 
 export interface FilterDef {
@@ -93,6 +111,9 @@ export interface ModelDef {
 	tree?: boolean;
 	/** Risk matrices: the probability × impact grid. */
 	matrix?: boolean;
+	/** A "Duplicate" action (`POST /{id}/duplicate/`). */
+	duplicate?: boolean;
+	related?: RelatedDef[];
 }
 
 const created: ColumnDef = {
@@ -112,6 +133,14 @@ const libraryFilter: FilterDef = {
 	endpoint: 'loaded-libraries'
 };
 const domainFilter: FilterDef = { field: 'folder', label: () => m.f_folder(), kind: 'fk', target: 'folders' };
+/** An applied-control choice column / field, with its `applied-controls/<field>` choice endpoint. */
+function ctlChoice(field: string, label: () => string, sort?: string): ColumnDef {
+	return { field, label, kind: 'choice', choices: `applied-controls/${field}`, sort };
+}
+const overdueFlag = { field: 'is_overdue', label: () => m.overdue_marker() };
+function ctlSelect(name: string, label: () => string): FieldDef {
+	return { name, label, kind: 'select', choices: `applied-controls/${name}` };
+}
 /** Local reference controls and threats live in a domain (OQ-21). */
 const domainField: FieldDef = {
 	name: 'folder',
@@ -151,7 +180,8 @@ export const URL_MODELS = [
 	'reference-controls',
 	'threats',
 	'risk-matrices',
-	'compliance-assessments'
+	'compliance-assessments',
+	'applied-controls'
 ] as const;
 
 export type UrlModel = (typeof URL_MODELS)[number];
@@ -638,6 +668,158 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		],
 		search: true,
 		defaultOrdering: '-created_at'
+	},
+	'applied-controls': {
+		urlModel: 'applied-controls',
+		endpoint: 'applied-controls',
+		model: 'appliedcontrol',
+		singular: () => m.model_appliedcontrol(),
+		plural: () => m.model_appliedcontrol_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			ctlChoice('status', () => m.f_status(), 'status'),
+			ctlChoice('priority', () => m.f_priority(), 'priority'),
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'eta', label: () => m.f_eta(), kind: 'day', sort: 'eta', danger: overdueFlag },
+			ctlChoice('category', () => m.f_category(), 'category'),
+			{
+				field: 'requirements_count',
+				label: () => m.f_linked_requirements(),
+				sort: 'requirements_count'
+			}
+		],
+		detail: [
+			{ field: 'ref_id', label: () => m.f_ref_id() },
+			{ field: 'name', label: () => m.f_name() },
+			{ field: 'description', label: () => m.f_description() },
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' },
+			{ field: 'reference_control', label: () => m.f_reference_control(), kind: 'fk' },
+			ctlChoice('status', () => m.f_status()),
+			ctlChoice('category', () => m.f_category()),
+			ctlChoice('csf_function', () => m.f_csf_function()),
+			ctlChoice('priority', () => m.f_priority()),
+			ctlChoice('effort', () => m.f_effort()),
+			ctlChoice('control_impact', () => m.f_control_impact()),
+			{
+				field: 'quadrant',
+				label: () => m.f_quadrant(),
+				kind: 'choice',
+				choices: 'applied-controls/quadrant'
+			},
+			{ field: 'eta', label: () => m.f_eta(), kind: 'day', danger: overdueFlag },
+			{ field: 'start_date', label: () => m.f_start_date(), kind: 'day' },
+			{ field: 'expiry_date', label: () => m.f_expiry_date(), kind: 'day' },
+			{ field: 'progress_field', label: () => m.f_progress_field(), kind: 'percent' },
+			{ field: 'cost', label: () => m.f_cost(), kind: 'cost' },
+			{ field: 'link', label: () => m.f_link(), kind: 'link' },
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'filtering_labels', label: () => m.f_filtering_labels(), kind: 'm2m' },
+			{ field: 'observation', label: () => m.f_observation() },
+			created,
+			updated
+		],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', maxLength: 200 },
+			{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			domainField,
+			{
+				name: 'reference_control',
+				label: () => m.f_reference_control(),
+				kind: 'fk',
+				target: 'reference-controls',
+				nullable: true,
+				hint: () => m.hint_reference_control()
+			},
+			ctlSelect('category', () => m.f_category()),
+			ctlSelect('csf_function', () => m.f_csf_function()),
+			ctlSelect('status', () => m.f_status()),
+			ctlSelect('priority', () => m.f_priority()),
+			ctlSelect('effort', () => m.f_effort()),
+			ctlSelect('control_impact', () => m.f_control_impact()),
+			{ name: 'eta', label: () => m.f_eta(), kind: 'date' },
+			{ name: 'start_date', label: () => m.f_start_date(), kind: 'date' },
+			{ name: 'expiry_date', label: () => m.f_expiry_date(), kind: 'date' },
+			{
+				name: 'progress_field',
+				label: () => m.f_progress_field(),
+				kind: 'number',
+				hint: () => m.hint_progress()
+			},
+			{
+				name: 'cost_build',
+				label: () => m.f_cost_build(),
+				kind: 'number',
+				path: ['cost', 'build'],
+				hint: () => m.hint_cost()
+			},
+			{
+				name: 'cost_run',
+				label: () => m.f_cost_run(),
+				kind: 'number',
+				path: ['cost', 'run'],
+				hint: () => m.hint_cost()
+			},
+			{ name: 'link', label: () => m.f_link(), kind: 'text', maxLength: 2048, hint: () => m.hint_link() },
+			{ name: 'owner', label: () => m.f_owner(), kind: 'm2m', target: 'users' },
+			{
+				name: 'filtering_labels',
+				label: () => m.f_filtering_labels(),
+				kind: 'm2m',
+				target: 'filtering-labels'
+			},
+			{ name: 'observation', label: () => m.f_observation(), kind: 'textarea' }
+		],
+		filters: [
+			domainFilter,
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'applied-controls/status' },
+			{
+				field: 'priority',
+				label: () => m.f_priority(),
+				kind: 'choice',
+				choices: 'applied-controls/priority'
+			},
+			{
+				field: 'quadrant',
+				label: () => m.f_quadrant(),
+				kind: 'choice',
+				choices: 'applied-controls/quadrant'
+			},
+			{
+				field: 'category',
+				label: () => m.f_category(),
+				kind: 'choice',
+				choices: 'applied-controls/category'
+			},
+			{ field: 'overdue', label: () => m.f_overdue(), kind: 'bool' },
+			{ field: 'upcoming', label: () => m.f_upcoming(), kind: 'bool' }
+		],
+		search: true,
+		defaultOrdering: 'ref_id',
+		duplicate: true,
+		related: [
+			{
+				id: 'requirements',
+				title: () => m.related_requirements(),
+				empty: () => m.related_empty(),
+				endpoint: 'requirement-assessments',
+				param: 'applied_controls',
+				href: '/requirement-assessments',
+				columns: [
+					{ field: 'ref_id', label: () => m.f_ref_id() },
+					{ field: 'name', label: () => m.f_name() },
+					{ field: 'compliance_assessment', label: () => m.f_audit(), kind: 'fk' },
+					{
+						field: 'result',
+						label: () => m.f_result(),
+						kind: 'choice',
+						choices: 'requirement-assessments/result'
+					}
+				]
+			}
+		]
 	}
 };
 
