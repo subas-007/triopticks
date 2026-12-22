@@ -65,9 +65,9 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 ### Phase 2 — Libraries & compliance (S3–S5)
 | WBS | Slice | Key requirements | Tests |
 |---|---|---|---|
-| 2.1 | JSON Schema, upload, version rules, import transaction, unload, read-only | FR-LIB-01…08, 12 | AT-LIB-* |
-| 2.2 | Demo library (16 reqs) bundled + catalog screens, framework tree | FR-LIB-09…11 | AT-LIB-LOAD, AT-LIB-TREE |
-| 2.3 | ComplianceAssessment create + RA generation + IGs + baseline | FR-CMP-01…04, 07 | AT-CMP-CREATE/IG/BASELINE |
+| 2.1 | **Done 2026-12-22**: JSON Schema, upload, version rules, import transaction, unload, read-only | FR-LIB-01…08, 12 | AT-LIB-* |
+| 2.2 | **Done 2026-12-22**: Demo library (16 reqs) bundled + catalog screens, framework tree | FR-LIB-09…11 | AT-LIB-LOAD, AT-LIB-TREE |
+| 2.3 | **Done 2026-12-22** (baseline copies applied controls and evidences once 2.6 and 2.8 add them): ComplianceAssessment create + RA generation + IGs + baseline | FR-CMP-01…04, 07 | AT-CMP-CREATE/IG/BASELINE |
 | 2.4 | RA validation, metrics service, done rule, lock, tree & metrics endpoints | FR-CMP-05/06/08…10/12 | AT-CMP-METRICS/DONE/LOCK |
 | 2.5 | Audit detail page + requirement panel (Ctrl/Cmd+S, unsaved guard) | FR-UI-04 | AT-FE-RAPANEL |
 | 2.6 | AppliedControl (prefill, quadrant, overdue, todo, duplicate) + list screen | FR-CTL-01…06 | AT-CTL-* |

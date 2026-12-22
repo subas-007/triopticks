@@ -101,11 +101,30 @@ def _ra_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
     }
 
 
+def _audit_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.compliance import create_audit
+    from library.models import Framework
+
+    folder = world["corp"] if scope == "in" else world["other"]
+    framework = Framework.objects.create(
+        name=f"F-{scope}", folder=Folder.get_root_folder(), urn=f"urn:t:risk:framework:{scope}"
+    )
+    perimeter = Perimeter.objects.create(name=f"AP-{scope}", folder=folder)
+    obj = create_audit({"name": f"A-{scope}", "perimeter": perimeter, "framework": framework})
+    return {
+        "detail": f"/api/compliance-assessments/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/compliance-assessments/",
+        "create": {"name": f"New-{scope}", "perimeter": str(perimeter.pk), "framework": str(framework.pk)},
+    }
+
+
 CASES = {
     "perimeter": _perimeter_case,
     "usergroup": _group_case,
     "folder": _folder_case,
     "roleassignment": _ra_case,
+    "complianceassessment": _audit_case,
 }
 
 

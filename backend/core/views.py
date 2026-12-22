@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api import BaseModelSerializer, BaseModelViewSet, ScopedRelatedField, choices_payload
-from core.models import FilteringLabel, Perimeter
+from core.models import ComplianceAssessment, FilteringLabel, Perimeter, RequirementAssessment
 from core.pagination import DefaultPagination
 from core.services import next_ref_id
 from iam import rbac
@@ -200,6 +200,9 @@ class AuditLogView(APIView):
 CHOICE_FIELDS: dict[str, tuple[Any, str]] = {
     "folders/content_type": (Folder, "content_type"),
     "perimeters/lc_status": (Perimeter, "lc_status"),
+    "compliance-assessments/status": (ComplianceAssessment, "status"),
+    "requirement-assessments/status": (RequirementAssessment, "status"),
+    "requirement-assessments/result": (RequirementAssessment, "result"),
     "reference-controls/category": (ReferenceControl, "category"),
     "reference-controls/csf_function": (ReferenceControl, "csf_function"),
     "requirement-nodes/importance": (RequirementNode, "importance"),

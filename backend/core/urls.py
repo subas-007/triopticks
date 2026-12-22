@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
+from core.compliance_views import ComplianceAssessmentViewSet
 from core.views import (
     CHOICE_FIELDS,
     AuditLogView,
@@ -38,6 +39,7 @@ router = DefaultRouter()
 router.include_root_view = False
 router.register("folders", FolderViewSet, basename="folders")
 router.register("perimeters", PerimeterViewSet, basename="perimeters")
+router.register("compliance-assessments", ComplianceAssessmentViewSet, basename="compliance-assessments")
 router.register("users", UserViewSet, basename="users")
 router.register("user-groups", UserGroupViewSet, basename="user-groups")
 router.register("roles", RoleViewSet, basename="roles")
