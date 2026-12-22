@@ -68,6 +68,13 @@ describe('navData', () => {
 		]);
 	});
 
+	it('lists Audits under Compliance for those who can view audits', () => {
+		const analyst = user(['Analyst'], ['view_complianceassessment']);
+		const compliance = visibleNav(analyst).find((g) => g.id === 'compliance');
+		expect(compliance?.items.map((i) => i.href)).toEqual(['/compliance-assessments']);
+		expect(hrefs(user(['Reader'], ['view_perimeter']))).not.toContain('/compliance-assessments');
+	});
+
 	it('an auditee sees no group, only the footer', () => {
 		const auditee = user(['Auditee'], ['view_perimeter']);
 		expect(isAuditeeOnly(auditee)).toBe(true);

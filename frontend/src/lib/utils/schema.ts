@@ -18,6 +18,10 @@ function fieldSchema(field: FieldDef, mode: 'create' | 'edit'): z.ZodType {
 			const arr = z.array(z.string());
 			return (required ? arr.min(1, { error: () => m.required() }) : arr).default([]);
 		}
+		case 'date': {
+			const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: () => m.invalid_date() });
+			return required ? day : z.union([z.literal(''), day]).default('');
+		}
 		case 'email': {
 			const email = z.email({ error: () => m.invalid_email() });
 			return required ? email : z.union([z.literal(''), email]).default('');
@@ -91,6 +95,7 @@ export function toPayload(
 			// Clearing a text on edit is a change; an optional nullable FK is sent as null.
 			if (mode === 'edit' && (field.kind === 'text' || field.kind === 'textarea')) payload[field.name] = '';
 			else if (field.kind === 'fk' && field.nullable) payload[field.name] = null;
+			else if (mode === 'edit' && field.kind === 'date') payload[field.name] = null;
 			continue;
 		}
 		payload[field.name] = value;

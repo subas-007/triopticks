@@ -32,13 +32,13 @@ const handler: RequestHandler = async ({ request, url, locals, fetch }) => {
 	}
 	if (locals.token) headers.set('Authorization', `Token ${locals.token}`);
 
+	// Buffered, not streamed: a streamed body goes out chunked, without Content-Length, and Django
+	// then reads it as empty. BODY_SIZE_LIMIT caps what is held in memory.
 	const hasBody = !['GET', 'HEAD'].includes(request.method);
 	const upstream = await fetch(apiUrl(path) + url.search, {
 		method: request.method,
 		headers,
-		body: hasBody ? request.body : undefined,
-		// @ts-expect-error — Node fetch needs duplex for a streamed body; not in the DOM types.
-		duplex: hasBody ? 'half' : undefined,
+		body: hasBody ? await request.arrayBuffer() : undefined,
 		redirect: 'manual'
 	});
 

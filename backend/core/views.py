@@ -203,6 +203,7 @@ CHOICE_FIELDS: dict[str, tuple[Any, str]] = {
     "compliance-assessments/status": (ComplianceAssessment, "status"),
     "requirement-assessments/status": (RequirementAssessment, "status"),
     "requirement-assessments/result": (RequirementAssessment, "result"),
+    "requirement-assessments/review_state": (RequirementAssessment, "review_state"),
     "reference-controls/category": (ReferenceControl, "category"),
     "reference-controls/csf_function": (ReferenceControl, "csf_function"),
     "requirement-nodes/importance": (RequirementNode, "importance"),

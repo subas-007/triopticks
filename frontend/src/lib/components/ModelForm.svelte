@@ -10,6 +10,7 @@
 	import ErrorBanner from './ErrorBanner.svelte';
 	import AutocompleteSelect from './fields/AutocompleteSelect.svelte';
 	import Checkbox from './fields/Checkbox.svelte';
+	import DateField from './fields/DateField.svelte';
 	import NumberField from './fields/NumberField.svelte';
 	import Select from './fields/Select.svelte';
 	import TextArea from './fields/TextArea.svelte';
@@ -113,6 +114,15 @@
 				bind:checked={$form[field.name] as boolean}
 				errors={fieldErrors(field.name)}
 				hint={field.hint?.()}
+			/>
+		{:else if field.kind === 'date'}
+			<DateField
+				name={field.name}
+				label={field.label()}
+				bind:value={$form[field.name] as string}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
 			/>
 		{:else if field.kind === 'number'}
 			<NumberField

@@ -30,7 +30,17 @@ export const NAV: NavGroup[] = [
 		label: () => m.nav_group_workspace(),
 		items: [{ href: '/analytics', label: () => m.nav_dashboard() }]
 	},
-	{ id: 'compliance', label: () => m.nav_group_compliance(), items: [] },
+	{
+		id: 'compliance',
+		label: () => m.nav_group_compliance(),
+		items: [
+			{
+				href: '/compliance-assessments',
+				label: () => m.model_complianceassessment_plural(),
+				model: 'complianceassessment'
+			}
+		]
+	},
 	{ id: 'risk', label: () => m.nav_group_risk(), items: [] },
 	{ id: 'controls', label: () => m.nav_group_controls(), items: [] },
 	{

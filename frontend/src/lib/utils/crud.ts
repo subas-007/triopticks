@@ -5,7 +5,17 @@
 import { m } from '#lib/paraglide/messages.js';
 
 export type FieldKind =
-	'text' | 'email' | 'password' | 'textarea' | 'select' | 'fk' | 'm2m' | 'checkbox' | 'number' | 'codenames';
+	| 'text'
+	| 'email'
+	| 'password'
+	| 'textarea'
+	| 'select'
+	| 'fk'
+	| 'm2m'
+	| 'checkbox'
+	| 'number'
+	| 'date'
+	| 'codenames';
 
 export interface FieldDef {
 	name: string;
@@ -28,7 +38,7 @@ export interface FieldDef {
 	optionsQuery?: string;
 }
 
-export type ColumnKind = 'text' | 'fk' | 'm2m' | 'bool' | 'date' | 'choice' | 'codenames';
+export type ColumnKind = 'text' | 'fk' | 'm2m' | 'bool' | 'date' | 'day' | 'percent' | 'choice' | 'codenames';
 
 export interface ColumnDef {
 	field: string;
@@ -140,7 +150,8 @@ export const URL_MODELS = [
 	'frameworks',
 	'reference-controls',
 	'threats',
-	'risk-matrices'
+	'risk-matrices',
+	'compliance-assessments'
 ] as const;
 
 export type UrlModel = (typeof URL_MODELS)[number];
@@ -541,6 +552,92 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		noCreate: true,
 		refName: true,
 		matrix: true
+	},
+	'compliance-assessments': {
+		urlModel: 'compliance-assessments',
+		endpoint: 'compliance-assessments',
+		model: 'complianceassessment',
+		singular: () => m.model_complianceassessment(),
+		plural: () => m.model_complianceassessment_plural(),
+		nameField: 'name',
+		columns: [
+			{ field: 'ref_id', label: () => m.f_ref_id(), sort: 'ref_id' },
+			{ field: 'name', label: () => m.f_name(), sort: 'name' },
+			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk' },
+			{ field: 'framework', label: () => m.f_framework(), kind: 'fk' },
+			{
+				field: 'status',
+				label: () => m.f_status(),
+				kind: 'choice',
+				choices: 'compliance-assessments/status',
+				sort: 'status'
+			},
+			{ field: 'progress', label: () => m.f_progress(), kind: 'percent' },
+			{ field: 'due_date', label: () => m.f_due_date(), kind: 'day', sort: 'due_date' }
+		],
+		detail: [
+			{ field: 'ref_id', label: () => m.f_ref_id() },
+			{
+				field: 'status',
+				label: () => m.f_status(),
+				kind: 'choice',
+				choices: 'compliance-assessments/status'
+			},
+			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk' },
+			{ field: 'framework', label: () => m.f_framework(), kind: 'fk' },
+			{ field: 'version', label: () => m.f_version() },
+			{ field: 'due_date', label: () => m.f_due_date(), kind: 'day' },
+			{ field: 'eta', label: () => m.f_eta(), kind: 'day' },
+			{ field: 'authors', label: () => m.f_authors(), kind: 'm2m' },
+			{ field: 'reviewers', label: () => m.f_reviewers(), kind: 'm2m' },
+			{ field: 'is_locked', label: () => m.f_is_locked(), kind: 'bool' },
+			{ field: 'description', label: () => m.f_description() },
+			{ field: 'observation', label: () => m.f_observation() }
+		],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 200 },
+			{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+			{
+				name: 'version',
+				label: () => m.f_version(),
+				kind: 'text',
+				maxLength: 100,
+				hint: () => m.hint_version()
+			},
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			{ name: 'perimeter', label: () => m.f_perimeter(), kind: 'fk', target: 'perimeters', required: true },
+			{
+				name: 'framework',
+				label: () => m.f_framework(),
+				kind: 'fk',
+				target: 'frameworks',
+				required: true,
+				createOnly: true,
+				hint: () => m.hint_framework_fixed()
+			},
+			{
+				name: 'baseline',
+				label: () => m.f_baseline(),
+				kind: 'fk',
+				target: 'compliance-assessments',
+				createOnly: true,
+				hint: () => m.hint_baseline()
+			},
+			{ name: 'status', label: () => m.f_status(), kind: 'select', choices: 'compliance-assessments/status' },
+			{ name: 'due_date', label: () => m.f_due_date(), kind: 'date' },
+			{ name: 'eta', label: () => m.f_eta(), kind: 'date' },
+			{ name: 'authors', label: () => m.f_authors(), kind: 'm2m', target: 'users' },
+			{ name: 'reviewers', label: () => m.f_reviewers(), kind: 'm2m', target: 'users' },
+			{ name: 'observation', label: () => m.f_observation(), kind: 'textarea', editOnly: true }
+		],
+		filters: [
+			domainFilter,
+			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk', target: 'perimeters' },
+			{ field: 'framework', label: () => m.f_framework(), kind: 'fk', target: 'frameworks' },
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'compliance-assessments/status' }
+		],
+		search: true,
+		defaultOrdering: '-created_at'
 	}
 };
 

@@ -69,7 +69,7 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 | 2.2 | **Done 2026-12-22**: Demo library (16 reqs) bundled + catalog screens, framework tree | FR-LIB-09…11 | AT-LIB-LOAD, AT-LIB-TREE |
 | 2.3 | **Done 2026-12-22** (baseline copies applied controls and evidences once 2.6 and 2.8 add them): ComplianceAssessment create + RA generation + IGs + baseline | FR-CMP-01…04, 07 | AT-CMP-CREATE/IG/BASELINE |
 | 2.4 | **Done 2026-12-22** (auditee tree scope joins with assignments in 2.9): RA validation, metrics service, done rule, lock, tree & metrics endpoints | FR-CMP-05/06/08…10/12 | AT-CMP-METRICS/DONE/LOCK |
-| 2.5 | Audit detail page + requirement panel (Ctrl/Cmd+S, unsaved guard) | FR-UI-04 | AT-FE-RAPANEL |
+| 2.5 | **Done 2026-12-22** (controls, evidence and assignment banner join in 2.6–2.9): Audit detail page + requirement panel (Ctrl/Cmd+S, unsaved guard) | FR-UI-04 | AT-FE-RAPANEL |
 | 2.6 | AppliedControl (prefill, quadrant, overdue, todo, duplicate) + list screen | FR-CTL-01…06 | AT-CTL-* |
 | 2.7 | Gap → control (RA) | FR-CMP-13 | AT-CMP-GAP2CTL, E2E-3 |
 | 2.8 | Evidence + revisions + file validation + private storage + download | FR-EVD-01…05 | AT-FILES-*, E2E-6 |

@@ -15,6 +15,30 @@ export function formatDate(value: unknown): string {
 	return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
+/** A date-only value (`YYYY-MM-DD`, Spec §7.12) in the locale, without shifting it by time zone. */
+export function formatDay(value: unknown): string {
+	if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return m.none();
+	const date = new Date(`${value}T00:00:00Z`);
+	if (Number.isNaN(date.getTime())) return m.none();
+	return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+}
+
+/** A whole percentage (0–100) in the locale; null shows as none ("—"). */
+export function formatPercent(value: unknown): string {
+	if (typeof value !== 'number') return m.none();
+	return new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(
+		value / 100
+	);
+}
+
+/** A score with one decimal (§7.4); null shows as none. */
+export function formatScore(value: unknown): string {
+	if (typeof value !== 'number') return m.none();
+	return new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+		value
+	);
+}
+
 export function formatValue(col: ColumnDef, value: unknown, choices: Record<string, Choice[]> = {}): string {
 	switch (col.kind) {
 		case 'fk':
@@ -27,6 +51,10 @@ export function formatValue(col: ColumnDef, value: unknown, choices: Record<stri
 			return value ? m.yes() : m.no();
 		case 'date':
 			return formatDate(value);
+		case 'day':
+			return formatDay(value);
+		case 'percent':
+			return formatPercent(value);
 		case 'choice': {
 			const found = choices[col.choices ?? '']?.find((c) => c.value === value);
 			return found?.label ?? (value ? String(value) : m.none());
