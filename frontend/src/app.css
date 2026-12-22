@@ -1,0 +1,139 @@
+/* Triopticks theme — docs/12 "Clear Blue" (P1) with its dark counterpart (P2).
+   Every colour a component uses is one of these tokens; the dark scheme only re-points them,
+   so components never need a `dark:` variant. Spacing is Tailwind's 4 px base. */
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-heading: 'Space Grotesk', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+	--color-primary: #2563eb;
+	--color-primary-hover: #1d4ed8;
+	--color-primary-subtle: #eff6ff;
+	--color-on-primary: #ffffff;
+	--color-accent-teal: #0d9488;
+	--color-accent-amber: #f59e0b;
+	--color-text: #0f172a;
+	--color-text-muted: #475569;
+	--color-border-input: #cbd5e1;
+	--color-border: #e2e8f0;
+	--color-page: #f8fafc;
+	--color-surface: #ffffff;
+
+	--color-danger: #b91c1c;
+	--color-danger-hover: #991b1b;
+	--color-on-danger: #ffffff;
+
+	/* status / risk pairs: background + text, same in both schemes */
+	--color-low-bg: #dcfce7;
+	--color-low-fg: #166534;
+	--color-medium-bg: #fef9c3;
+	--color-medium-fg: #854d0e;
+	--color-high-bg: #ffedd5;
+	--color-high-fg: #9a3412;
+	--color-critical-bg: #fee2e2;
+	--color-critical-fg: #991b1b;
+
+	--radius-sm: 0.25rem;
+	--radius-md: 0.375rem;
+	--radius-lg: 0.5rem;
+}
+
+/* P2 — dark scheme; `system` follows the OS. */
+.dark {
+	--color-primary: #3b82f6;
+	--color-primary-hover: #60a5fa;
+	--color-primary-subtle: #172554;
+	--color-on-primary: #0b1220;
+	--color-text: #e5e7eb;
+	--color-text-muted: #9ca3af;
+	--color-border-input: #334155;
+	--color-border: #1f2937;
+	--color-page: #0b1220;
+	--color-surface: #111827;
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	.system {
+		--color-primary: #3b82f6;
+		--color-primary-hover: #60a5fa;
+		--color-primary-subtle: #172554;
+		--color-on-primary: #0b1220;
+		--color-text: #e5e7eb;
+		--color-text-muted: #9ca3af;
+		--color-border-input: #334155;
+		--color-border: #1f2937;
+		--color-page: #0b1220;
+		--color-surface: #111827;
+		color-scheme: dark;
+	}
+}
+
+@layer base {
+	html {
+		@apply bg-page font-sans text-text antialiased;
+	}
+	h1,
+	h2,
+	h3 {
+		@apply font-heading;
+	}
+	:focus-visible {
+		@apply outline-2 outline-offset-2 outline-primary;
+	}
+}
+
+/* Shared control classes — the single place a button, input or card is styled. */
+@utility btn {
+	@apply inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility btn-primary {
+	@apply btn bg-primary text-on-primary hover:bg-primary-hover;
+}
+
+@utility btn-secondary {
+	@apply btn border border-border-input bg-surface text-text hover:bg-page;
+}
+
+@utility btn-danger {
+	@apply btn bg-danger text-on-danger hover:bg-danger-hover;
+}
+
+@utility btn-ghost {
+	@apply btn px-2 text-text-muted hover:bg-page hover:text-text;
+}
+
+@utility input {
+	@apply block h-9 w-full rounded-md border border-border-input bg-surface px-3 text-sm text-text placeholder:text-text-muted aria-invalid:border-danger;
+}
+
+@utility label {
+	@apply mb-1 block text-sm font-medium text-text;
+}
+
+@utility field-error {
+	@apply mt-1 text-sm text-danger dark:text-critical-bg;
+}
+
+@utility hint {
+	@apply mt-1 text-sm text-text-muted;
+}
+
+@utility card {
+	@apply rounded-lg border border-border bg-surface;
+}
+
+@utility link {
+	@apply text-primary underline-offset-2 hover:text-primary-hover hover:underline;
+}
+
+@utility menu-item {
+	@apply flex h-9 cursor-pointer items-center gap-2 rounded-md px-3 text-sm text-text outline-none select-none data-highlighted:bg-page;
+}

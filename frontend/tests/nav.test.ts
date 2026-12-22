@@ -1,0 +1,72 @@
+/** LG-23 — the sidebar shows what the API would allow, in the docs/12 order. */
+import { describe, expect, it } from 'vitest';
+import { NAV, isAuditeeOnly, isCurrent, visibleFooter, visibleNav } from '../src/lib/utils/navData.ts';
+
+const user = (roles: string[], codenames: string[]) => ({
+	roles,
+	permissions: Object.fromEntries(codenames.map((c) => [c, ['f1']]))
+});
+
+const hrefs = (u: ReturnType<typeof user>) =>
+	visibleNav(u).flatMap((g) =>
+		g.items.flatMap((i) => (i.children ? i.children.map((c) => c.href) : [i.href]))
+	);
+
+describe('navData', () => {
+	it('keeps the binding group order', () => {
+		expect(NAV.map((g) => g.id)).toEqual([
+			'workspace',
+			'compliance',
+			'risk',
+			'controls',
+			'catalog',
+			'administration'
+		]);
+		expect(NAV.at(-1)?.pinned).toBe(true);
+	});
+
+	it('administrator sees every Phase 1 item', () => {
+		const admin = user(
+			['Administrator'],
+			['view_folder', 'view_perimeter', 'view_user', 'view_usergroup', 'view_roleassignment', 'view_role']
+		);
+		expect(hrefs(admin)).toEqual([
+			'/analytics',
+			'/folders',
+			'/perimeters',
+			'/users',
+			'/user-groups',
+			'/role-assignments',
+			'/roles'
+		]);
+	});
+
+	it('analyst sees only what it may view (exit gate)', () => {
+		const analyst = user(['Analyst'], ['view_folder', 'view_perimeter']);
+		expect(hrefs(analyst)).toEqual(['/analytics', '/folders', '/perimeters']);
+	});
+
+	it('a parent appears only with a visible child and links to it', () => {
+		const groupsOnly = user(['Reader'], ['view_usergroup']);
+		const admin = visibleNav(groupsOnly).find((g) => g.id === 'administration');
+		expect(admin?.items).toHaveLength(1);
+		expect(admin?.items[0]?.href).toBe('/user-groups');
+	});
+
+	it('an auditee sees no group, only the footer', () => {
+		const auditee = user(['Auditee'], ['view_perimeter']);
+		expect(isAuditeeOnly(auditee)).toBe(true);
+		expect(visibleNav(auditee)).toEqual([]);
+		expect(visibleFooter(auditee).map((i) => i.href)).toEqual(['/settings', '/help']);
+	});
+
+	it('a permission with no folder does not count', () => {
+		expect(hrefs({ roles: ['Reader'], permissions: { view_perimeter: [] } })).toEqual(['/analytics']);
+	});
+
+	it('marks the current page and the pages under it', () => {
+		expect(isCurrent('/perimeters', '/perimeters')).toBe(true);
+		expect(isCurrent('/perimeters', '/perimeters/1/edit')).toBe(true);
+		expect(isCurrent('/users', '/user-groups')).toBe(false);
+	});
+});

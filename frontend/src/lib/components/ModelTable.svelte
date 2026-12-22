@@ -1,0 +1,297 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { navigating, page } from '$app/state';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getModel, labelOf, rowCan, type UrlModel } from '#lib/utils/crud.ts';
+	import { formatValue } from '#lib/utils/format.ts';
+	import type { ApiObject, Choice, Page } from '#lib/types.ts';
+	import EmptyState from './EmptyState.svelte';
+	import ErrorBanner from './ErrorBanner.svelte';
+	import LoadingSkeleton from './LoadingSkeleton.svelte';
+	import DeleteConfirmModal from './Modals/DeleteConfirmModal.svelte';
+
+	/** The generic list (Spec §11.2): server search, filters, sort and pagination through the URL. */
+	let {
+		urlModel,
+		rows,
+		loadError,
+		choices = {},
+		filterOptions = {},
+		permissions,
+		canAdd,
+		onadd
+	}: {
+		urlModel: UrlModel;
+		rows: Page<ApiObject> | null;
+		loadError?: string | null;
+		choices?: Record<string, Choice[]>;
+		filterOptions?: Record<string, Choice[]>;
+		permissions: Record<string, string[]>;
+		canAdd: boolean;
+		onadd: () => void;
+	} = $props();
+
+	const def = $derived(getModel(urlModel)!);
+	const params = $derived(page.url.searchParams);
+	const limit = $derived(Number(params.get('limit') ?? 50) || 50);
+	const offset = $derived(Number(params.get('offset') ?? 0) || 0);
+	const ordering = $derived(params.get('ordering') ?? def.defaultOrdering ?? '');
+	const activeFilters = $derived(def.filters.filter((f) => params.get(f.field)));
+	const loading = $derived(navigating.to?.url.pathname === page.url.pathname);
+
+	let search = $state(page.url.searchParams.get('search') ?? '');
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let deleting = $state<{ id: string; name: string } | null>(null);
+	let deleteOpen = $state(false);
+
+	function navigate(changes: Record<string, string | null>) {
+		const url = new URL(page.url.href);
+		for (const [key, value] of Object.entries(changes)) {
+			if (value === null || value === '') url.searchParams.delete(key);
+			else url.searchParams.set(key, value);
+		}
+		if (!('offset' in changes)) url.searchParams.delete('offset');
+		void goto(url, { reset: false, replace: 'search' in changes });
+	}
+
+	function onSearch() {
+		clearTimeout(timer);
+		timer = setTimeout(() => navigate({ search }), 300);
+	}
+
+	function sortState(key: string | undefined): 'ascending' | 'descending' | 'none' {
+		if (!key) return 'none';
+		if (ordering === key) return 'ascending';
+		if (ordering === `-${key}`) return 'descending';
+		return 'none';
+	}
+
+	function toggleSort(key: string) {
+		navigate({ ordering: ordering === key ? `-${key}` : key });
+	}
+
+	function filterLabel(field: string, value: string): string {
+		const f = def.filters.find((x) => x.field === field);
+		if (f?.kind === 'bool') return value === 'true' ? m.yes() : m.no();
+		const list = f?.kind === 'choice' ? choices[f.choices ?? ''] : filterOptions[field];
+		return list?.find((c) => c.value === value)?.label ?? value;
+	}
+
+	const from = $derived(rows && rows.count ? offset + 1 : 0);
+	const to = $derived(rows ? Math.min(offset + rows.results.length, rows.count) : 0);
+</script>
+
+<section aria-label={def.plural()} class="card">
+	<div class="flex flex-wrap items-end gap-3 border-b border-border p-4">
+		{#if def.search}
+			<div class="w-full sm:w-64">
+				<label class="sr-only" for="list-search">{m.search_placeholder({ name: def.plural() })}</label>
+				<input
+					id="list-search"
+					type="search"
+					class="input"
+					placeholder={m.search_placeholder({ name: def.plural() })}
+					bind:value={search}
+					oninput={onSearch}
+				/>
+			</div>
+		{/if}
+		{#each def.filters as filter (filter.field)}
+			<div>
+				<label class="sr-only" for="filter-{filter.field}">{m.filter_by({ name: filter.label() })}</label>
+				<select
+					id="filter-{filter.field}"
+					class="input w-44"
+					value={params.get(filter.field) ?? ''}
+					onchange={(e) => navigate({ [filter.field]: e.currentTarget.value })}
+				>
+					<option value="">{filter.label()}</option>
+					{#if filter.kind === 'bool'}
+						<option value="true">{m.yes()}</option>
+						<option value="false">{m.no()}</option>
+					{:else}
+						{#each (filter.kind === 'choice' ? choices[filter.choices ?? ''] : filterOptions[filter.field]) ?? [] as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					{/if}
+				</select>
+			</div>
+		{/each}
+		<div class="ml-auto">
+			{#if canAdd}
+				<button type="button" class="btn-primary" onclick={onadd}>
+					{m.add_model({ name: def.singular() })}
+				</button>
+			{/if}
+		</div>
+		{#if activeFilters.length}
+			<ul class="flex w-full flex-wrap items-center gap-2" aria-label={m.active_filters()}>
+				{#each activeFilters as f (f.field)}
+					<li
+						class="inline-flex h-7 items-center gap-1 rounded-sm bg-primary-subtle px-2 text-sm text-primary-hover"
+					>
+						{f.label()}: {filterLabel(f.field, params.get(f.field) ?? '')}
+						<button
+							type="button"
+							class="cursor-pointer rounded-sm px-1 hover:bg-surface"
+							aria-label="{m.remove()} {f.label()}"
+							onclick={() => navigate({ [f.field]: null })}
+						>
+							×
+						</button>
+					</li>
+				{/each}
+				<li>
+					<button
+						type="button"
+						class="link text-sm"
+						onclick={() => navigate(Object.fromEntries(def.filters.map((x) => [x.field, null])))}
+					>
+						{m.clear_filters()}
+					</button>
+				</li>
+			</ul>
+		{/if}
+	</div>
+
+	{#if loadError}
+		<div class="p-4">
+			<ErrorBanner messages={loadError} onretry={() => goto(page.url.href, { refreshAll: true })} />
+		</div>
+	{:else if loading || !rows}
+		<LoadingSkeleton />
+	{:else if rows.results.length === 0}
+		{#if params.get('search') || activeFilters.length}
+			<EmptyState title={m.empty_title({ name: def.plural().toLowerCase() })} body={m.empty_filtered()} />
+		{:else}
+			<EmptyState
+				title={m.empty_title({ name: def.plural().toLowerCase() })}
+				body={canAdd ? m.empty_can_add() : m.empty_cannot_add()}
+			>
+				{#snippet action()}
+					{#if canAdd}<button type="button" class="btn-primary" onclick={onadd}>
+							{m.add_model({ name: def.singular() })}
+						</button>{/if}
+				{/snippet}
+			</EmptyState>
+		{/if}
+	{:else}
+		<div class="overflow-x-auto">
+			<table class="w-full text-left text-sm">
+				<thead class="border-b border-border bg-page text-text-muted">
+					<tr>
+						{#each def.columns as col (col.field)}
+							<th
+								scope="col"
+								class="h-10 px-4 font-medium"
+								aria-sort={col.sort ? sortState(col.sort) : undefined}
+							>
+								{#if col.sort}
+									<button
+										type="button"
+										class="inline-flex cursor-pointer items-center gap-1 hover:text-text"
+										onclick={() => toggleSort(col.sort ?? '')}
+										aria-label={m.sort_by({ column: col.label() })}
+									>
+										{col.label()}
+										<span aria-hidden="true">
+											{sortState(col.sort) === 'ascending'
+												? '↑'
+												: sortState(col.sort) === 'descending'
+													? '↓'
+													: '↕'}
+										</span>
+									</button>
+								{:else}
+									{col.label()}
+								{/if}
+							</th>
+						{/each}
+						<th scope="col" class="h-10 px-4 text-right font-medium">
+							<span class="sr-only">{m.actions()}</span>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each rows.results as row (row.id)}
+						<tr class="border-b border-border last:border-0 hover:bg-page">
+							{#each def.columns as col, i (col.field)}
+								<td class="h-11 px-4 text-text">
+									{#if i === 0}
+										<a class="link font-medium" href="/{urlModel}/{row.id}">
+											{formatValue(col, row[col.field], choices)}
+										</a>
+									{:else}
+										{formatValue(col, row[col.field], choices)}
+									{/if}
+								</td>
+							{/each}
+							<td class="h-11 px-4">
+								<div class="flex justify-end gap-1">
+									<a
+										class="btn-ghost h-8"
+										href="/{urlModel}/{row.id}"
+										aria-label="{m.view()} {labelOf(def, row)}"
+									>
+										{m.view()}
+									</a>
+									{#if rowCan(def, row, 'change', permissions)}
+										<a
+											class="btn-ghost h-8"
+											href="/{urlModel}/{row.id}/edit"
+											aria-label="{m.edit()} {labelOf(def, row)}"
+										>
+											{m.edit()}
+										</a>
+									{/if}
+									{#if rowCan(def, row, 'delete', permissions)}
+										<button
+											type="button"
+											class="btn-ghost h-8 text-danger hover:text-danger"
+											aria-label="{m.action_delete()} {labelOf(def, row)}"
+											onclick={() => {
+												deleting = { id: row.id, name: labelOf(def, row) };
+												deleteOpen = true;
+											}}
+										>
+											{m.action_delete()}
+										</button>
+									{/if}
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<div class="flex items-center justify-end gap-3 border-t border-border px-4 py-3 text-sm text-text-muted">
+			<span>{m.page_of({ from, to, count: rows.count })}</span>
+			<button
+				type="button"
+				class="btn-secondary h-8"
+				disabled={offset === 0}
+				onclick={() => navigate({ offset: String(Math.max(0, offset - limit)) })}
+			>
+				{m.previous()}
+			</button>
+			<button
+				type="button"
+				class="btn-secondary h-8"
+				disabled={offset + limit >= rows.count}
+				onclick={() => navigate({ offset: String(offset + limit) })}
+			>
+				{m.next()}
+			</button>
+		</div>
+	{/if}
+</section>
+
+{#if deleting}
+	<DeleteConfirmModal
+		bind:open={deleteOpen}
+		endpoint={def.endpoint}
+		id={deleting.id}
+		name={deleting.name}
+		confirmByName={def.confirmByName}
+	/>
+{/if}

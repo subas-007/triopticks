@@ -1,0 +1,4 @@
+src/lib/paraglide/
+build/
+.svelte-kit/
+project.inlang/cache/

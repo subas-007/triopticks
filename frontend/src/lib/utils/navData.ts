@@ -1,0 +1,106 @@
+/**
+ * Sidebar (docs/12, OQ-20 binding order). Phase 1 lists only items whose routes exist;
+ * the later groups gain items in their phases. Visibility is LG-23.
+ */
+import { m } from '#lib/paraglide/messages.js';
+import type { CurrentUser } from '#lib/types.ts';
+import { holdsAnywhere } from './crud.ts';
+
+export interface NavItem {
+	href: string;
+	label: () => string;
+	/** LG-23: shown only with `view_<model>` somewhere. Absent = everyone but auditees. */
+	model?: string;
+	/** Shown to auditees too (footer items). */
+	everyone?: boolean;
+	children?: NavItem[];
+}
+
+export interface NavGroup {
+	id: string;
+	label: () => string;
+	items: NavItem[];
+	/** Administration sits at the bottom of the scrolling list. */
+	pinned?: boolean;
+}
+
+export const NAV: NavGroup[] = [
+	{
+		id: 'workspace',
+		label: () => m.nav_group_workspace(),
+		items: [{ href: '/analytics', label: () => m.nav_dashboard() }]
+	},
+	{ id: 'compliance', label: () => m.nav_group_compliance(), items: [] },
+	{ id: 'risk', label: () => m.nav_group_risk(), items: [] },
+	{ id: 'controls', label: () => m.nav_group_controls(), items: [] },
+	{ id: 'catalog', label: () => m.nav_group_catalog(), items: [] },
+	{
+		id: 'administration',
+		label: () => m.nav_group_administration(),
+		pinned: true,
+		items: [
+			{ href: '/folders', label: () => m.nav_domains(), model: 'folder' },
+			{ href: '/perimeters', label: () => m.nav_perimeters(), model: 'perimeter' },
+			{
+				href: '/users',
+				label: () => m.nav_users_groups(),
+				children: [
+					{ href: '/users', label: () => m.nav_users(), model: 'user' },
+					{ href: '/user-groups', label: () => m.nav_user_groups(), model: 'usergroup' }
+				]
+			},
+			{
+				href: '/role-assignments',
+				label: () => m.nav_roles_access(),
+				children: [
+					{ href: '/role-assignments', label: () => m.nav_role_assignments(), model: 'roleassignment' },
+					{ href: '/roles', label: () => m.nav_roles(), model: 'role' }
+				]
+			}
+		]
+	}
+];
+
+export const NAV_FOOTER: NavItem[] = [
+	{ href: '/settings', label: () => m.nav_settings(), everyone: true },
+	{ href: '/help', label: () => m.nav_help(), everyone: true }
+];
+
+/** AUDITEE_ONLY(u) = u's roles = {Auditee}. */
+export function isAuditeeOnly(user: Pick<CurrentUser, 'roles'>): boolean {
+	return user.roles.length === 1 && user.roles[0] === 'Auditee';
+}
+
+function itemVisible(item: NavItem, user: Pick<CurrentUser, 'roles' | 'permissions'>): boolean {
+	if (item.everyone) return true;
+	if (isAuditeeOnly(user)) return false;
+	return item.model ? holdsAnywhere(user.permissions, `view_${item.model}`) : true;
+}
+
+/** SHOW(item) per LG-23. A parent shows while any child shows; it then links to its first visible child. */
+export function visibleItems(items: NavItem[], user: Pick<CurrentUser, 'roles' | 'permissions'>): NavItem[] {
+	const out: NavItem[] = [];
+	for (const item of items) {
+		if (item.children) {
+			const children = visibleItems(item.children, user);
+			const first = children[0];
+			if (first) out.push({ ...item, href: first.href, children });
+		} else if (itemVisible(item, user)) {
+			out.push(item);
+		}
+	}
+	return out;
+}
+
+export function visibleNav(user: Pick<CurrentUser, 'roles' | 'permissions'>): NavGroup[] {
+	return NAV.map((g) => ({ ...g, items: visibleItems(g.items, user) })).filter((g) => g.items.length > 0);
+}
+
+export function visibleFooter(user: Pick<CurrentUser, 'roles' | 'permissions'>): NavItem[] {
+	return visibleItems(NAV_FOOTER, user);
+}
+
+/** Is `href` the current page (or a page under it)? */
+export function isCurrent(href: string, pathname: string): boolean {
+	return pathname === href || pathname.startsWith(`${href}/`);
+}

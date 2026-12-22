@@ -1,0 +1,168 @@
+<script lang="ts">
+	import { fromAction } from 'svelte/attachments';
+	import { superForm, type SuperValidated } from 'sveltekit-superforms';
+	import { zodClient as zod4Client } from 'sveltekit-superforms/adapters/zod4';
+	import { m } from '#lib/paraglide/messages.js';
+	import { formFields, getModel, labelOf, type FieldDef, type UrlModel } from '#lib/utils/crud.ts';
+	import { schemaFor } from '#lib/utils/schema.ts';
+	import type { Choice } from '#lib/types.ts';
+	import ErrorBanner from './ErrorBanner.svelte';
+	import AutocompleteSelect from './fields/AutocompleteSelect.svelte';
+	import Checkbox from './fields/Checkbox.svelte';
+	import NumberField from './fields/NumberField.svelte';
+	import Select from './fields/Select.svelte';
+	import TextArea from './fields/TextArea.svelte';
+	import TextField from './fields/TextField.svelte';
+
+	type Msg = { type: 'success' | 'error'; text: string; id?: string };
+
+	/** Generated from the registry + zod (Spec §11.2): client checks first, server errors land on fields. */
+	let {
+		urlModel,
+		mode,
+		data,
+		action,
+		choices = {},
+		refs = {},
+		permissionOptions = [],
+		oncancel,
+		onsaved
+	}: {
+		urlModel: UrlModel;
+		mode: 'create' | 'edit';
+		data: SuperValidated<Record<string, unknown>, Msg>;
+		action: string;
+		choices?: Record<string, Choice[]>;
+		refs?: Record<string, string>;
+		permissionOptions?: Choice[];
+		oncancel?: () => void;
+		onsaved?: (msg: Msg) => void;
+	} = $props();
+
+	const def = $derived(getModel(urlModel)!);
+	const fields = $derived(formFields(def, mode));
+
+	// The form is created once per mounted component; the parent remounts it for another model.
+	// svelte-ignore state_referenced_locally
+	const { form, errors, message, enhance, submitting } = superForm(data, {
+		// svelte-ignore state_referenced_locally
+		validators: zod4Client(schemaFor(getModel(urlModel)!, mode)),
+		dataType: 'form',
+		resetForm: mode === 'create',
+		invalidateAll: true,
+		onUpdated({ form: f }) {
+			const msg = f.message as Msg | undefined;
+			if (f.valid && msg?.type === 'success') onsaved?.(msg);
+		}
+	});
+
+	function endpointFor(field: FieldDef): string | undefined {
+		const target = field.target ? getModel(field.target) : null;
+		return target
+			? `/fe-api/${target.endpoint}/${field.optionsQuery ? `?${field.optionsQuery}` : ''}`
+			: undefined;
+	}
+
+	function optionFor(field: FieldDef) {
+		const target = field.target ? getModel(field.target) : null;
+		return (obj: Record<string, unknown>): Choice => ({
+			value: String(obj.id),
+			label: target ? labelOf(target, obj) : String(obj.id)
+		});
+	}
+
+	function fieldErrors(name: string): string[] | undefined {
+		return ($errors as Record<string, string[] | undefined>)[name];
+	}
+</script>
+
+<form method="POST" {action} {@attach fromAction(enhance)} novalidate class="flex flex-col gap-4">
+	{#if $message?.type === 'error'}
+		<ErrorBanner messages={$message.text} />
+	{/if}
+
+	{#each fields as field (field.name)}
+		{#if field.kind === 'textarea'}
+			<TextArea
+				name={field.name}
+				label={field.label()}
+				bind:value={$form[field.name]}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
+			/>
+		{:else if field.kind === 'select'}
+			<Select
+				name={field.name}
+				label={field.label()}
+				bind:value={$form[field.name]}
+				options={choices[field.choices ?? ''] ?? []}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
+			/>
+		{:else if field.kind === 'checkbox'}
+			<Checkbox
+				name={field.name}
+				label={field.label()}
+				bind:checked={$form[field.name] as boolean}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+			/>
+		{:else if field.kind === 'number'}
+			<NumberField
+				name={field.name}
+				label={field.label()}
+				bind:value={$form[field.name] as number}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
+			/>
+		{:else if field.kind === 'fk' || field.kind === 'm2m'}
+			<AutocompleteSelect
+				name={field.name}
+				label={field.label()}
+				multiple={field.kind === 'm2m'}
+				bind:value={$form[field.name]}
+				endpoint={endpointFor(field)}
+				toOption={optionFor(field)}
+				{refs}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
+			/>
+		{:else if field.kind === 'codenames'}
+			<AutocompleteSelect
+				name={field.name}
+				label={field.label()}
+				multiple
+				bind:value={$form[field.name]}
+				options={permissionOptions}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
+			/>
+		{:else}
+			<TextField
+				name={field.name}
+				label={field.label()}
+				type={field.kind === 'email' ? 'email' : field.kind === 'password' ? 'password' : 'text'}
+				autocomplete={field.kind === 'password' ? 'new-password' : field.kind === 'email' ? 'off' : undefined}
+				maxlength={field.maxLength}
+				bind:value={$form[field.name]}
+				errors={fieldErrors(field.name)}
+				hint={field.hint?.()}
+				required={field.required}
+			/>
+		{/if}
+	{/each}
+
+	<div class="flex justify-end gap-2 pt-2">
+		{#if oncancel}
+			<button type="button" class="btn-secondary" onclick={oncancel}>{m.cancel()}</button>
+		{/if}
+		<button type="submit" class="btn-primary" disabled={$submitting}>
+			{$submitting ? m.saving() : m.save()}
+		</button>
+	</div>
+</form>
