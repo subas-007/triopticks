@@ -296,3 +296,18 @@ def test_quadrant_choices_and_rights(admin_client, corp, make_user, client_for):
     grant(reader, corp, "Reader")
     rights = client_for(reader).get(f"{URL}{control.pk}/").json()["permissions"]
     assert rights == {"change": False, "delete": False, "duplicate": False}
+
+
+def test_create_with_links_as_the_form_sends_them(admin_client, corp, admin_user):
+    """Regression: the UI sends every many-to-many field, empty or not, on create."""
+    from core.models import Evidence
+
+    proof = Evidence.objects.create(name="Proof", folder=corp)
+    resp = _create(
+        admin_client, corp, owner=[str(admin_user.pk)], filtering_labels=[], evidences=[str(proof.pk)]
+    )
+    assert resp.status_code == 201, resp.content
+    assert [e["id"] for e in resp.json()["evidences"]] == [str(proof.pk)]
+    copy = admin_client.post(f"{URL}{resp.json()['id']}/duplicate/").json()
+    assert [e["id"] for e in copy["evidences"]] == [str(proof.pk)]
+    assert _create(admin_client, corp, name="Bare", evidences=[]).status_code == 201

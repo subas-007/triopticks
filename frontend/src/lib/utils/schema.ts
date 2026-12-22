@@ -75,6 +75,9 @@ export function toFormValues(
 			values[field.name] = Array.isArray(raw) ? raw.map(String) : [];
 		} else if (field.kind === 'checkbox') {
 			values[field.name] = Boolean(raw);
+		} else if (field.kind === 'select') {
+			// Choice values may be integers (priority); the form holds them as text, like the options.
+			values[field.name] = raw === null || raw === undefined ? '' : String(raw);
 		} else {
 			values[field.name] = raw ?? '';
 		}
@@ -103,6 +106,8 @@ export function toPayload(
 			// Clearing a text on edit is a change; an optional nullable FK is sent as null.
 			if (mode === 'edit' && (field.kind === 'text' || field.kind === 'textarea')) payload[field.name] = '';
 			else if (field.kind === 'fk' && field.nullable) payload[field.name] = null;
+			else if (mode === 'edit' && field.kind === 'select' && field.nullable) payload[field.name] = null;
+			else if (mode === 'edit' && field.kind === 'select' && field.blank) payload[field.name] = '';
 			else if (mode === 'edit' && field.kind === 'date') payload[field.name] = null;
 			continue;
 		}

@@ -13,12 +13,14 @@
 	import TextArea from '#lib/components/fields/TextArea.svelte';
 	import AutocompleteSelect from '#lib/components/fields/AutocompleteSelect.svelte';
 	import GapControlModal from '#lib/components/Modals/GapControlModal.svelte';
+	import ModalFrame from '#lib/components/Modals/ModalFrame.svelte';
+	import EvidenceUploadForm from '#lib/components/EvidenceUploadForm.svelte';
 	import { getModel, labelOf } from '#lib/utils/crud.ts';
 	import type { GapMessage } from '#lib/utils/gap.ts';
 	import { requirementSchema } from './schema.ts';
 
 	/** Requirement page (Spec §11.3 item 3, FR-UI-04): Ctrl/Cmd+S saves; leaving with changes asks first. */
-	let { data } = $props();
+	let { data, form: actionResult } = $props();
 	let formElement = $state<HTMLFormElement | null>(null);
 
 	// svelte-ignore state_referenced_locally
@@ -43,7 +45,26 @@
 	);
 	const resultLabel = $derived(data.results.find((r) => r.value === data.ra.result)?.label ?? '');
 	const controlsDef = getModel('applied-controls')!;
+	const evidencesDef = getModel('evidences')!;
 	let gapOpen = $state(false);
+	let uploadOpen = $state(false);
+	let uploaded = $state<Record<string, string>>({});
+	const evidenceRefs = $derived({
+		...Object.fromEntries(data.evidences.map((e) => [e.id, e.str])),
+		...uploaded
+	});
+	const uploadErrors = $derived(
+		actionResult && 'uploadErrors' in actionResult ? actionResult.uploadErrors : null
+	);
+
+	function onUploaded(saved: { id: string; str: string }) {
+		uploadOpen = false;
+		// Already linked by the API; keep it in the form so a later save does not unlink it.
+		if (saved.id && !$form.evidences.includes(saved.id)) {
+			uploaded = { ...uploaded, [saved.id]: saved.str || saved.id };
+			$form.evidences = [...$form.evidences, saved.id];
+		}
+	}
 	let created = $state<Record<string, string>>({});
 	const controlRefs = $derived({
 		...Object.fromEntries(data.controls.map((c) => [c.id, c.str])),
@@ -207,6 +228,35 @@
 					{/if}
 				</fieldset>
 
+				<fieldset disabled={!canChange} class="flex flex-col gap-3 border-t border-border pt-4">
+					<legend class="float-left text-sm font-semibold text-text">{m.ca_evidences_title()}</legend>
+					<AutocompleteSelect
+						name="evidences"
+						label={m.model_evidence_plural()}
+						multiple
+						bind:value={$form.evidences}
+						endpoint="/fe-api/evidences/"
+						toOption={(o) => ({ value: String(o.id), label: labelOf(evidencesDef, o) })}
+						refs={evidenceRefs}
+						hint={m.ca_evidences_hint()}
+						errors={$errors.evidences as string[] | undefined}
+					/>
+					{#if data.evidences.length}
+						<ul class="flex flex-col gap-1 text-sm">
+							{#each data.evidences as item (item.id)}
+								<li><a class="link" href="/evidences/{item.id}">{item.str}</a></li>
+							{/each}
+						</ul>
+					{/if}
+					{#if canChange && rights.upload_evidence}
+						<div>
+							<button type="button" class="btn-secondary" onclick={() => (uploadOpen = true)}>
+								{m.ca_upload_evidence()}
+							</button>
+						</div>
+					{/if}
+				</fieldset>
+
 				<fieldset disabled={!canChange} class="flex flex-col gap-4 border-t border-border pt-4">
 					<legend class="float-left text-sm font-semibold text-text">{m.ca_review_title()}</legend>
 					<Select
@@ -236,6 +286,18 @@
 		</section>
 	{/if}
 </div>
+
+{#if rights.upload_evidence}
+	<ModalFrame bind:open={uploadOpen} title={m.ca_upload_evidence()} description={m.ca_upload_evidence_body()}>
+		<EvidenceUploadForm
+			action="?/upload"
+			withName
+			errors={uploadErrors}
+			submitLabel={m.evidence_upload_submit()}
+			onuploaded={onUploaded}
+		/>
+	</ModalFrame>
+{/if}
 
 {#if rights.create_control}
 	<GapControlModal

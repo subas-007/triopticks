@@ -15,7 +15,7 @@ from library.models import Framework
 
 # FR-CMP-04: what a baseline copies per requirement: these fields, then these links.
 BASELINE_FIELDS = ("result", "status", "score", "is_scored", "observation")
-BASELINE_LINKS = ("applied_controls",)
+BASELINE_LINKS = ("applied_controls", "evidences")
 
 
 def framework_groups(framework: Framework) -> list[str]:

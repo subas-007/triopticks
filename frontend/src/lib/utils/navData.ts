@@ -50,7 +50,8 @@ export const NAV: NavGroup[] = [
 				href: '/applied-controls',
 				label: () => m.model_appliedcontrol_plural(),
 				model: 'appliedcontrol'
-			}
+			},
+			{ href: '/evidences', label: () => m.model_evidence_plural(), model: 'evidence' }
 		]
 	},
 	{

@@ -4,6 +4,7 @@ import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
 import { getJson } from '#lib/server/crud.ts';
+import { uploadAction } from '#lib/server/evidence.ts';
 import { gapAction, gapForm } from '#lib/server/gap.ts';
 import type { ApiErrors, ApiObject, Choice, Ref } from '#lib/types.ts';
 import { requirementSchema, type RequirementForm } from './schema.ts';
@@ -17,6 +18,7 @@ const FIELDS = [
 	'score',
 	'observation',
 	'applied_controls',
+	'evidences',
 	'review_state',
 	'review_observation'
 ];
@@ -41,6 +43,7 @@ export const load: PageServerLoad = async (event) => {
 		)
 	]);
 	const controls = (ra.applied_controls as Ref[] | undefined) ?? [];
+	const evidences = (ra.evidences as Ref[] | undefined) ?? [];
 	const values: RequirementForm = {
 		result: String(ra.result),
 		status: String(ra.status),
@@ -48,6 +51,7 @@ export const load: PageServerLoad = async (event) => {
 		score: typeof ra.score === 'number' ? ra.score : null,
 		observation: String(ra.observation ?? ''),
 		applied_controls: controls.map((c) => c.id),
+		evidences: evidences.map((e) => e.id),
 		review_state: String(ra.review_state ?? ''),
 		review_observation: String(ra.review_observation ?? '')
 	};
@@ -68,6 +72,7 @@ export const load: PageServerLoad = async (event) => {
 		reviewStates,
 		priorities: priorities.map((p) => ({ value: String(p.value), label: p.label })),
 		controls,
+		evidences,
 		form: await superValidate(values, zod4(requirementSchema), { errors: false }),
 		gapForm: await gapForm(),
 		title,
@@ -81,6 +86,7 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	gap: (event) => gapAction(event, `/requirement-assessments/${event.params.id}/create-applied-control/`),
+	upload: (event) => uploadAction(event, `/requirement-assessments/${event.params.id}/upload-evidence/`),
 	save: async (event) => {
 		const form = await superValidate(event.request, zod4(requirementSchema));
 		if (!form.valid) return fail(400, { form });

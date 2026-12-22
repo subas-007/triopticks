@@ -2,6 +2,7 @@ import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
 import { deleteAction, getJson, loadChoices, modelOr404 } from '#lib/server/crud.ts';
+import { uploadAction } from '#lib/server/evidence.ts';
 import { labelOf } from '#lib/utils/crud.ts';
 import type { ApiErrors, ApiObject, Choice, Page } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -40,11 +41,21 @@ export const load: PageServerLoad = async (event) => {
 		const res = await api(event, `/${key}/`);
 		choices[key] = res.ok ? ((await readJson<Choice[]>(res)) ?? []) : [];
 	}
+	// Evidences: their revisions, newest first (FR-EVD-02).
+	let revisions: ApiObject[] = [];
+	let revisionsFailed = false;
+	if (def.revisions) {
+		const res = await api(event, `/evidence-revisions/?evidence=${event.params.id}&limit=200`);
+		revisions = res.ok ? ((await readJson<Page<ApiObject>>(res))?.results ?? []) : [];
+		revisionsFailed = !res.ok;
+	}
 	return {
 		urlModel: def.urlModel,
 		obj,
 		choices,
 		related,
+		revisions,
+		revisionsFailed,
 		tree,
 		treeError,
 		title: name,
@@ -64,6 +75,7 @@ export const actions: Actions = {
 	delete: (event) => deleteAction(event, modelOr404(event.params.model)),
 	deactivate: (event) => post(event, `/users/${event.params.id}/deactivate/`),
 	activate: (event) => post(event, `/users/${event.params.id}/activate/`),
+	revision: (event) => uploadAction(event, '/evidence-revisions/', { evidence: event.params.id }),
 	duplicate: async (event) => {
 		const def = modelOr404(event.params.model);
 		if (!def.duplicate) error(404, m.error_404_title());

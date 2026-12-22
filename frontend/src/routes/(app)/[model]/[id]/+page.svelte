@@ -12,7 +12,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getModel, labelOf, type RelatedDef } from '#lib/utils/crud.ts';
-	import { formatValue } from '#lib/utils/format.ts';
+	import { formatBytes, formatDate, formatValue } from '#lib/utils/format.ts';
+	import EvidenceUploadForm from '#lib/components/EvidenceUploadForm.svelte';
 	import type { ApiObject, Ref } from '#lib/types.ts';
 
 	let { data, form } = $props();
@@ -100,6 +101,10 @@
 			</section>
 		{/if}
 
+		{#if def.revisions}
+			{@render revisionTable()}
+		{/if}
+
 		{#each def.related ?? [] as rel (rel.id)}
 			{@render relatedTable(rel, relatedRows(rel.id))}
 		{/each}
@@ -185,6 +190,80 @@
 		{/if}
 	</DetailView>
 {/key}
+
+{#snippet revisionTable()}
+	<section aria-labelledby="revisions-heading" class="card">
+		<h2 id="revisions-heading" class="border-b border-border px-4 py-3 text-base font-semibold text-text">
+			{m.evidence_revisions()}
+		</h2>
+		{#if data.revisionsFailed}
+			<div class="p-4">
+				<ErrorBanner messages={m.load_failed()} onretry={() => goto(page.url.href, { refreshAll: true })} />
+			</div>
+		{:else if data.revisions.length}
+			<div class="overflow-x-auto">
+				<table class="w-full text-left text-sm">
+					<thead class="border-b border-border bg-page text-text-muted">
+						<tr>
+							<th scope="col" class="h-10 px-4 font-medium">{m.evidence_version()}</th>
+							<th scope="col" class="h-10 px-4 font-medium">{m.evidence_content()}</th>
+							<th scope="col" class="h-10 px-4 font-medium">{m.evidence_size()}</th>
+							<th scope="col" class="h-10 px-4 font-medium">{m.f_observation()}</th>
+							<th scope="col" class="h-10 px-4 font-medium">{m.f_created_at()}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.revisions as rev (rev.id)}
+							<tr class="border-b border-border align-top last:border-0">
+								<td class="px-4 py-3 text-text">v{rev.version}</td>
+								<td class="px-4 py-3 text-text">
+									<div class="flex flex-col gap-1">
+										{#if rev.has_attachment}
+											<a
+												class="link"
+												href="/fe-api/evidence-revisions/{rev.id}/attachment/"
+												download
+												aria-label="{m.evidence_download()} {rev.filename} (v{rev.version})"
+											>
+												{rev.filename}
+											</a>
+										{/if}
+										{#if rev.link}
+											<a class="link" href={String(rev.link)} target="_blank" rel="noopener noreferrer">
+												{m.evidence_open_link()}
+											</a>
+										{/if}
+									</div>
+								</td>
+								<td class="px-4 py-3 text-text">{rev.has_attachment ? formatBytes(rev.size) : m.none()}</td>
+								<td class="px-4 py-3 break-words whitespace-pre-line text-text">
+									{rev.observation || m.none()}
+								</td>
+								<td class="px-4 py-3 text-text">{formatDate(rev.created_at)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else}
+			<EmptyState
+				title={m.empty_title({ name: m.evidence_revisions().toLowerCase() })}
+				body={objRights.add_revision ? m.evidence_revisions_empty() : m.empty_cannot_add()}
+			/>
+		{/if}
+		{#if objRights.add_revision}
+			<div class="border-t border-border p-4">
+				<h3 class="text-sm font-semibold text-text">{m.evidence_add_revision()}</h3>
+				<p class="mt-1 mb-4 text-sm text-text-muted">{m.evidence_add_revision_hint()}</p>
+				<EvidenceUploadForm
+					action="?/revision"
+					errors={form && 'uploadErrors' in form ? form.uploadErrors : null}
+					submitLabel={m.evidence_upload_submit()}
+				/>
+			</div>
+		{/if}
+	</section>
+{/snippet}
 
 {#snippet relatedTable(rel: RelatedDef, loaded: { rows: ApiObject[]; failed: boolean } | undefined)}
 	<section aria-labelledby="related-{rel.id}-heading" class="card">

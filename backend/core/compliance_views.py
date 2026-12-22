@@ -4,20 +4,26 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
+from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from core import compliance
-from core.api import BaseModelSerializer, BaseModelViewSet, Conflict, ScopedRelatedField
+from core import evidence as evidence_service
+from core.api import CREATE_DENIED, BaseModelSerializer, BaseModelViewSet, Conflict, ScopedRelatedField
 from core.control_views import AppliedControlSerializer, GapControlSerializer, create_gap_control
+from core.evidence_views import NAME_TAKEN as EVIDENCE_NAME_TAKEN
+from core.evidence_views import EvidenceSerializer, EvidenceViewSet, UploadEvidenceSerializer
 from core.models import (
     AppliedControl,
     ComplianceAssessment,
+    Evidence,
     FilteringLabel,
     Perimeter,
     RequirementAssessment,
@@ -330,6 +336,7 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
     name = serializers.CharField(source="requirement.name", read_only=True)
     assessable = serializers.BooleanField(source="requirement.assessable", read_only=True)
     applied_controls = ScopedRelatedField(model=AppliedControl, many=True, required=False)
+    evidences = ScopedRelatedField(model=Evidence, many=True, required=False)
 
     class Meta:
         model = RequirementAssessment
@@ -352,6 +359,7 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
             "review_state",
             "review_observation",
             "applied_controls",
+            "evidences",
             "created_at",
             "updated_at",
         )
@@ -388,6 +396,7 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
         "selected",
         "review_state",
         "applied_controls",
+        "evidences",
     ]
     search_fields: ClassVar = ["requirement__ref_id", "requirement__name", "observation"]
     ordering_fields: ClassVar = ["requirement__order_id", "result", "status", "updated_at"]
@@ -398,10 +407,13 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
             super()
             .get_queryset()
             .select_related("folder", "compliance_assessment", "requirement", "requirement__framework")
-            .prefetch_related("applied_controls")
+            .prefetch_related("applied_controls", "evidences")
         )
 
-    permission_overrides: ClassVar = {"create_applied_control": "change_requirementassessment"}
+    permission_overrides: ClassVar = {
+        "create_applied_control": "change_requirementassessment",
+        "upload_evidence": "change_requirementassessment",
+    }
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         # Requirement assessments are made with their audit (FR-CMP-01); POST serves actions only.
@@ -410,7 +422,7 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
     def check_object_permissions(self, request: Request, obj: Any) -> None:
         super().check_object_permissions(request, obj)
         if (
-            self.action in {"update", "partial_update", "create_applied_control"}
+            self.action in {"update", "partial_update", "create_applied_control", "upload_evidence"}
             and obj.compliance_assessment.is_locked
         ):
             raise PermissionDenied(AUDIT_LOCKED)
@@ -428,11 +440,56 @@ class RequirementAssessmentViewSet(BaseModelViewSet):
             raise ValidationError(SECTION_NOT_ASSESSABLE)
         return create_gap_control(self, request, ra, ra.applied_controls, ra.compliance_assessment.folder)
 
+    @extend_schema(
+        request={"multipart/form-data": UploadEvidenceSerializer},
+        responses={201: EvidenceSerializer},
+        summary="Upload new evidence: an Evidence and its first revision, linked to this requirement",
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="upload-evidence",
+        parser_classes=[MultiPartParser, FormParser, JSONParser],
+    )
+    def upload_evidence(self, request: Request, pk: str | None = None) -> Response:
+        """§11.3 item 3: "upload new → creates Evidence + Revision", in the audit's domain, atomically."""
+        ra = self.get_object()
+        if not ra.requirement.assessable:
+            raise ValidationError(SECTION_NOT_ASSESSABLE)
+        folder = ra.compliance_assessment.folder
+        for perm in ("add_evidence", "add_evidencerevision"):
+            if not rbac.is_access_allowed(request.user, perm, folder):
+                raise PermissionDenied(CREATE_DENIED)
+        body = UploadEvidenceSerializer(data=request.data, context=self.get_serializer_context())
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        if evidence_service.name_taken(folder.pk, data["name"]):
+            raise ValidationError({"name": [EVIDENCE_NAME_TAKEN]})
+        with transaction.atomic():
+            created = evidence_service.create_evidence(
+                {"name": data["name"], "description": data.get("description", ""), "folder": folder}
+            )
+            evidence_service.add_revision(
+                created,
+                upload=data.get("attachment"),
+                checked=data.get("checked"),
+                link=data.get("link", ""),
+                observation=data.get("observation", ""),
+            )
+            ra.evidences.add(created)
+        fresh = EvidenceViewSet.queryset_for(request).get(pk=created.pk)
+        return Response(EvidenceSerializer(fresh, context=self.get_serializer_context()).data, status=201)
+
     def object_permissions(self, obj: Any) -> dict[str, bool]:
         rights = super().object_permissions(obj)
         locked = obj.compliance_assessment.is_locked
         change = rights["change"] and not locked and obj.requirement.assessable
+        folder = obj.compliance_assessment.folder
+        user = self.request.user
         return {
+            "upload_evidence": change
+            and rbac.is_access_allowed(user, "add_evidence", folder)
+            and rbac.is_access_allowed(user, "add_evidencerevision", folder),
             "change": change,
             "delete": False,
             # §7.10: change here and add_appliedcontrol in the audit's domain.

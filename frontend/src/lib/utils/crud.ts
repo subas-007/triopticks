@@ -32,8 +32,10 @@ export interface FieldDef {
 	editOnly?: boolean;
 	hint?: () => string;
 	maxLength?: number;
-	/** The API accepts null (role assignment's user / user group). */
+	/** The API accepts null (role assignment's user / user group; an integer choice like priority). */
 	nullable?: boolean;
+	/** A cleared choice is sent as "" (a text choice the API allows blank, like effort). */
+	blank?: boolean;
 	/** Extra query for the options endpoint, e.g. `content_type=DO`. */
 	optionsQuery?: string;
 	/** A member of a JSON object field, e.g. `['cost', 'build']` (sent as `{cost: {build, run}}`). */
@@ -113,6 +115,8 @@ export interface ModelDef {
 	matrix?: boolean;
 	/** A "Duplicate" action (`POST /{id}/duplicate/`). */
 	duplicate?: boolean;
+	/** Evidences: the revisions table, downloads and the upload form. */
+	revisions?: boolean;
 	related?: RelatedDef[];
 }
 
@@ -138,8 +142,17 @@ function ctlChoice(field: string, label: () => string, sort?: string): ColumnDef
 	return { field, label, kind: 'choice', choices: `applied-controls/${field}`, sort };
 }
 const overdueFlag = { field: 'is_overdue', label: () => m.overdue_marker() };
+const expiredFlag = { field: 'is_expired', label: () => m.expired_marker() };
+/** Integer choices are nullable and text choices blank; status left empty keeps the API default. */
+const CTL_SELECT: Record<string, Partial<FieldDef>> = {
+	priority: { nullable: true },
+	control_impact: { nullable: true },
+	effort: { blank: true },
+	category: { blank: true },
+	csf_function: { blank: true }
+};
 function ctlSelect(name: string, label: () => string): FieldDef {
-	return { name, label, kind: 'select', choices: `applied-controls/${name}` };
+	return { name, label, kind: 'select', choices: `applied-controls/${name}`, ...CTL_SELECT[name] };
 }
 /** Local reference controls and threats live in a domain (OQ-21). */
 const domainField: FieldDef = {
@@ -181,7 +194,8 @@ export const URL_MODELS = [
 	'threats',
 	'risk-matrices',
 	'compliance-assessments',
-	'applied-controls'
+	'applied-controls',
+	'evidences'
 ] as const;
 
 export type UrlModel = (typeof URL_MODELS)[number];
@@ -715,6 +729,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			{ field: 'cost', label: () => m.f_cost(), kind: 'cost' },
 			{ field: 'link', label: () => m.f_link(), kind: 'link' },
 			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'evidences', label: () => m.f_evidences(), kind: 'm2m' },
 			{ field: 'filtering_labels', label: () => m.f_filtering_labels(), kind: 'm2m' },
 			{ field: 'observation', label: () => m.f_observation() },
 			created,
@@ -764,6 +779,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			},
 			{ name: 'link', label: () => m.f_link(), kind: 'text', maxLength: 2048, hint: () => m.hint_link() },
 			{ name: 'owner', label: () => m.f_owner(), kind: 'm2m', target: 'users' },
+			{ name: 'evidences', label: () => m.f_evidences(), kind: 'm2m', target: 'evidences' },
 			{
 				name: 'filtering_labels',
 				label: () => m.f_filtering_labels(),
@@ -820,6 +836,70 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 				]
 			}
 		]
+	},
+	evidences: {
+		urlModel: 'evidences',
+		endpoint: 'evidences',
+		model: 'evidence',
+		singular: () => m.model_evidence(),
+		plural: () => m.model_evidence_plural(),
+		nameField: 'name',
+		columns: [
+			refId,
+			nameCol,
+			{
+				field: 'effective_status',
+				label: () => m.f_effective_status(),
+				kind: 'choice',
+				choices: 'evidences/status',
+				danger: expiredFlag
+			},
+			{ field: 'expiry_date', label: () => m.f_expiry_date(), kind: 'day', sort: 'expiry_date' },
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'revisions_count', label: () => m.f_revisions_count() }
+		],
+		detail: [
+			{ field: 'ref_id', label: () => m.f_ref_id() },
+			{ field: 'name', label: () => m.f_name() },
+			{ field: 'description', label: () => m.f_description() },
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' },
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'evidences/status' },
+			{
+				field: 'effective_status',
+				label: () => m.f_effective_status(),
+				kind: 'choice',
+				choices: 'evidences/status',
+				danger: expiredFlag
+			},
+			{ field: 'expiry_date', label: () => m.f_expiry_date(), kind: 'day' },
+			{ field: 'owner', label: () => m.f_owner(), kind: 'm2m' },
+			{ field: 'filtering_labels', label: () => m.f_filtering_labels(), kind: 'm2m' },
+			created,
+			updated
+		],
+		fields: [
+			{ name: 'name', label: () => m.f_name(), kind: 'text', required: true, maxLength: 200 },
+			{ name: 'ref_id', label: () => m.f_ref_id(), kind: 'text', maxLength: 100 },
+			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
+			domainField,
+			{ name: 'status', label: () => m.f_status(), kind: 'select', choices: 'evidences/status' },
+			{ name: 'expiry_date', label: () => m.f_expiry_date(), kind: 'date' },
+			{ name: 'owner', label: () => m.f_owner(), kind: 'm2m', target: 'users' },
+			{
+				name: 'filtering_labels',
+				label: () => m.f_filtering_labels(),
+				kind: 'm2m',
+				target: 'filtering-labels'
+			}
+		],
+		filters: [
+			domainFilter,
+			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'evidences/status' },
+			{ field: 'expired', label: () => m.f_expired(), kind: 'bool' }
+		],
+		search: true,
+		defaultOrdering: 'ref_id',
+		revisions: true
 	}
 };
 

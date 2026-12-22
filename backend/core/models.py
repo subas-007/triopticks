@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+import os
+import uuid
+from typing import Any, ClassVar
 
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage, Storage
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
@@ -144,6 +148,7 @@ class RequirementAssessment(AbstractBaseModel, FolderMixin):
     applied_controls = models.ManyToManyField(
         "core.AppliedControl", blank=True, related_name="requirement_assessments"
     )
+    evidences = models.ManyToManyField("core.Evidence", blank=True, related_name="requirement_assessments")
 
     class Meta:
         ordering: ClassVar = ["requirement__order_id"]
@@ -217,9 +222,91 @@ class AppliedControl(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
     owner = models.ManyToManyField("iam.User", blank=True, related_name="+")
     filtering_labels = models.ManyToManyField("core.FilteringLabel", blank=True, related_name="+")
     observation = models.TextField(blank=True, default="")
+    evidences = models.ManyToManyField("core.Evidence", blank=True, related_name="applied_controls")
 
     class Meta:
         ordering: ClassVar = ["ref_id"]
         constraints: ClassVar = [
             models.UniqueConstraint("folder", Lower("name"), name="core_appliedcontrol_unique_name_ci")
         ]
+
+
+class PrivateStorage(FileSystemStorage):
+    """Private files (Spec §6.6): ATTACHMENT_ROOT, which no URL serves; downloads go through the API.
+
+    The location is read on each use, so it follows the setting (tests point it at a temp dir).
+    """
+
+    @property  # type: ignore[override]
+    def base_location(self) -> str:
+        return str(settings.ATTACHMENT_ROOT)
+
+    @property  # type: ignore[override]
+    def location(self) -> str:
+        return os.path.abspath(self.base_location)
+
+    def url(self, name: str | None) -> str:
+        raise ValueError("Evidence files have no public URL; use the attachment endpoint.")
+
+
+def attachment_storage() -> Storage:
+    return PrivateStorage()
+
+
+def attachment_name(instance: Any, filename: str) -> str:
+    """A random name, no extension: the original name is kept apart, sanitised, for downloads."""
+    return uuid.uuid4().hex
+
+
+class Evidence(AbstractBaseModel, FolderMixin, NameDescriptionMixin):
+    """Proof that a control or requirement is met (Spec §6.6). Files live in its revisions."""
+
+    REF_ID_PREFIX: ClassVar[str] = "EVD"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        MISSING = "missing", "Missing"
+        IN_REVIEW = "in_review", "In review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        EXPIRED = "expired", "Expired"
+
+    ref_id = models.CharField(max_length=100, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    expiry_date = models.DateField(null=True, blank=True)
+    owner = models.ManyToManyField("iam.User", blank=True, related_name="+")
+    filtering_labels = models.ManyToManyField("core.FilteringLabel", blank=True, related_name="+")
+
+    class Meta:
+        verbose_name_plural = "evidences"
+        ordering: ClassVar = ["ref_id"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("folder", Lower("name"), name="core_evidence_unique_name_ci")
+        ]
+
+
+class EvidenceRevision(AbstractBaseModel, FolderMixin):
+    """One immutable version of an evidence: a file, a link, or both (FR-EVD-02)."""
+
+    IAM_SCOPE_FIELD: ClassVar[str] = "evidence"
+
+    evidence = models.ForeignKey(Evidence, on_delete=models.CASCADE, related_name="revisions")
+    version = models.PositiveIntegerField()
+    attachment = models.FileField(
+        storage=attachment_storage, upload_to=attachment_name, max_length=100, blank=True, default=""
+    )
+    filename = models.CharField(max_length=150, blank=True, default="")
+    link = models.URLField(max_length=2048, blank=True, default="")
+    observation = models.TextField(blank=True, default="")
+    hash = models.CharField(max_length=64, blank=True, default="")
+    size = models.PositiveBigIntegerField(null=True, blank=True)
+    content_type = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        ordering: ClassVar = ["evidence", "-version"]
+        constraints: ClassVar = [
+            models.UniqueConstraint("evidence", "version", name="core_evidencerevision_unique_version")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.evidence} v{self.version}"

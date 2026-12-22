@@ -25,7 +25,7 @@ export async function gapAction(event: RequestEvent, path: string) {
 	const res = await api(event, path, { method: 'POST', json });
 	if (res.ok) {
 		const control = await readJson<ApiObject>(res);
-		const label = control ? `${String(control.ref_id)} - ${String(control.name)}` : name;
+		const label = control ? String(control.name) : name;
 		return message(form, { type: 'success', text: m.gap_created(), id: control?.id, str: label });
 	}
 	const { fieldErrors, formErrors } = splitErrors(await readJson<ApiErrors>(res));

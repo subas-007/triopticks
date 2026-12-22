@@ -16,7 +16,7 @@ from rest_framework.response import Response
 
 from core import clock, controls
 from core.api import CREATE_DENIED, BaseModelSerializer, BaseModelViewSet, ScopedRelatedField
-from core.models import AppliedControl, FilteringLabel
+from core.models import AppliedControl, Evidence, FilteringLabel
 from iam import rbac
 from iam.models import Folder, User
 from library.models import ReferenceControl
@@ -39,6 +39,7 @@ class AppliedControlSerializer(BaseModelSerializer):
     reference_control = ScopedRelatedField(model=ReferenceControl, required=False, allow_null=True)
     owner = ScopedRelatedField(model=User, many=True, required=False)
     filtering_labels = ScopedRelatedField(model=FilteringLabel, many=True, required=False)
+    evidences = ScopedRelatedField(model=Evidence, many=True, required=False)
     name = serializers.CharField(max_length=200, required=False, allow_blank=True)
     progress_field = serializers.IntegerField(min_value=0, max_value=100, required=False)
     quadrant = serializers.SerializerMethodField()
@@ -69,6 +70,7 @@ class AppliedControlSerializer(BaseModelSerializer):
             "owner",
             "filtering_labels",
             "observation",
+            "evidences",
             "quadrant",
             "is_overdue",
             "requirements_count",
@@ -172,7 +174,7 @@ class AppliedControlViewSet(BaseModelViewSet):
             super()
             .get_queryset()
             .select_related("folder", "reference_control")
-            .prefetch_related("owner", "filtering_labels")
+            .prefetch_related("owner", "filtering_labels", "evidences")
             .annotate(
                 quadrant_db=controls.quadrant_expression(),
                 requirements_count=Count("requirement_assessments", distinct=True),

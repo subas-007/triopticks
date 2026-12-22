@@ -132,6 +132,19 @@ def _control_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
     }
 
 
+def _evidence_case(world: dict[str, Any], scope: str) -> dict[str, Any]:
+    from core.models import Evidence
+
+    folder = world["corp"] if scope == "in" else world["other"]
+    obj = Evidence.objects.create(name=f"E-{scope}", folder=folder, ref_id=f"EVD-{scope}")
+    return {
+        "detail": f"/api/evidences/{obj.pk}/",
+        "patch": {"description": "x"},
+        "list": "/api/evidences/",
+        "create": {"name": f"New-{scope}", "folder": str(folder.pk)},
+    }
+
+
 CASES = {
     "perimeter": _perimeter_case,
     "usergroup": _group_case,
@@ -139,6 +152,7 @@ CASES = {
     "roleassignment": _ra_case,
     "complianceassessment": _audit_case,
     "appliedcontrol": _control_case,
+    "evidence": _evidence_case,
 }
 
 

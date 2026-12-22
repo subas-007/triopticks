@@ -72,3 +72,21 @@ export function formatValue(col: ColumnDef, value: unknown, choices: Record<stri
 			return value === null || value === undefined || value === '' ? m.none() : String(value);
 	}
 }
+
+/** A file size in the locale: bytes, kB or MB (powers of 1024, one decimal above bytes). */
+export function formatBytes(value: unknown): string {
+	if (typeof value !== 'number' || value < 0) return m.none();
+	const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+	let size = value;
+	let unit = 0;
+	while (size >= 1024 && unit < units.length - 1) {
+		size /= 1024;
+		unit += 1;
+	}
+	return new Intl.NumberFormat(getLocale(), {
+		style: 'unit',
+		unit: units[unit],
+		unitDisplay: 'short',
+		maximumFractionDigits: unit === 0 ? 0 : 1
+	}).format(size);
+}

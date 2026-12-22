@@ -66,3 +66,27 @@ describe('gap form (§7.10)', () => {
 		expect(gapSchema.safeParse({ name: 'Policy', eta: '31/01/2027' }).success).toBe(false);
 	});
 });
+
+describe('integer and blank choices on edit', () => {
+	it('holds integer choices as text and clears them as the API expects', () => {
+		const { values } = toFormValues(def, {
+			id: '1',
+			name: 'MFA',
+			folder: { id: 'd1', str: 'Corp' },
+			priority: 1,
+			control_impact: null,
+			effort: 'S'
+		});
+		expect([values.priority, values.control_impact, values.effort]).toEqual(['1', '', 'S']);
+		const cleared = toPayload(def, 'edit', {
+			name: 'MFA',
+			folder: 'd1',
+			status: 'to_do',
+			priority: '',
+			effort: ''
+		});
+		expect(cleared.priority).toBeNull();
+		expect(cleared.effort).toBe('');
+		expect('priority' in toPayload(def, 'create', { name: 'MFA', folder: 'd1', priority: '' })).toBe(false);
+	});
+});

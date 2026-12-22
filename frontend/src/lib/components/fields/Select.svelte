@@ -36,7 +36,7 @@
 		>
 			{#if !required}<option value="">{m.none()}</option>{/if}
 			{#each options as option (option.value)}
-				<option value={option.value}>{option.label}</option>
+				<option value={String(option.value)}>{option.label}</option>
 			{/each}
 		</select>
 	{/snippet}
