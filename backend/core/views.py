@@ -22,6 +22,7 @@ from core.pagination import DefaultPagination
 from core.services import next_ref_id
 from iam import rbac
 from iam.models import Folder
+from library.models import ReferenceControl, RequirementNode
 
 
 class PerimeterSerializer(BaseModelSerializer):
@@ -199,6 +200,9 @@ class AuditLogView(APIView):
 CHOICE_FIELDS: dict[str, tuple[Any, str]] = {
     "folders/content_type": (Folder, "content_type"),
     "perimeters/lc_status": (Perimeter, "lc_status"),
+    "reference-controls/category": (ReferenceControl, "category"),
+    "reference-controls/csf_function": (ReferenceControl, "csf_function"),
+    "requirement-nodes/importance": (RequirementNode, "importance"),
 }
 
 

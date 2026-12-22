@@ -24,6 +24,15 @@ from iam.views import (
     UserGroupViewSet,
     UserViewSet,
 )
+from library.views import (
+    FrameworkViewSet,
+    LoadedLibraryViewSet,
+    ReferenceControlViewSet,
+    RequirementNodeViewSet,
+    RiskMatrixViewSet,
+    StoredLibraryViewSet,
+    ThreatViewSet,
+)
 
 router = DefaultRouter()
 router.include_root_view = False
@@ -36,6 +45,13 @@ router.register("role-assignments", RoleAssignmentViewSet, basename="role-assign
 router.register("permissions", PermissionViewSet, basename="permissions")
 router.register("filtering-labels", FilteringLabelViewSet, basename="filtering-labels")
 router.register("iam/auth-tokens", PersonalAccessTokenViewSet, basename="auth-tokens")
+router.register("stored-libraries", StoredLibraryViewSet, basename="stored-libraries")
+router.register("loaded-libraries", LoadedLibraryViewSet, basename="loaded-libraries")
+router.register("frameworks", FrameworkViewSet, basename="frameworks")
+router.register("requirement-nodes", RequirementNodeViewSet, basename="requirement-nodes")
+router.register("reference-controls", ReferenceControlViewSet, basename="reference-controls")
+router.register("threats", ThreatViewSet, basename="threats")
+router.register("risk-matrices", RiskMatrixViewSet, basename="risk-matrices")
 
 choice_patterns = [
     path(f"{key}/", ChoicesView.as_view(resource_field=key), name=f"choices-{key.replace('/', '-')}")

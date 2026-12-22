@@ -27,6 +27,7 @@ UUID_REGEX = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 CREATE_DENIED = "You do not have permission to create this object in this folder."
 NOT_ACCESSIBLE = "Object not found or not accessible."
 BUILTIN_DELETE_DENIED = "Builtin objects cannot be deleted."
+LIBRARY_READ_ONLY = "Objects loaded from a library are read-only. Unload the library to remove them."
 # Spreadsheet tools read cells starting with these as formulas (OWASP CSV injection).
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -95,6 +96,11 @@ class BaseModelSerializer(serializers.ModelSerializer):
 # --- permissions ---------------------------------------------------------------------
 
 
+def from_library(obj: models.Model) -> bool:
+    """FR-LIB-04 / LG-05 H: a referential object a library created (local ones have library=None)."""
+    return getattr(obj, "library_id", None) is not None
+
+
 class RBACPermissions(BasePermission):
     """Verb → permission on the object's IAM folder (LG-05). Create is checked in perform_create."""
 
@@ -109,7 +115,12 @@ class RBACPermissions(BasePermission):
         if verb == "delete" and getattr(obj, "builtin", False):
             self.message = BUILTIN_DELETE_DENIED
             return False
-        return rbac.can_on_object(request.user, verb, obj)
+        if not rbac.can_on_object(request.user, verb, obj):
+            return False
+        if verb in {"change", "delete"} and from_library(obj):
+            self.message = LIBRARY_READ_ONLY
+            return False
+        return True
 
 
 # --- viewsets ---------------------------------------------------------------------
@@ -138,8 +149,10 @@ class BaseModelViewSet(viewsets.ModelViewSet):
     def object_permissions(self, obj: models.Model) -> dict[str, bool]:
         user = self.request.user
         return {
-            "change": rbac.can_on_object(user, "change", obj),
-            "delete": rbac.can_on_object(user, "delete", obj) and not getattr(obj, "builtin", False),
+            "change": rbac.can_on_object(user, "change", obj) and not from_library(obj),
+            "delete": rbac.can_on_object(user, "delete", obj)
+            and not getattr(obj, "builtin", False)
+            and not from_library(obj),
         }
 
     # --- write gates (LG-06) ---

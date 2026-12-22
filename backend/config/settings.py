@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "iam",
     "core",
     "global_settings",
+    "library",
 ]
 
 MIDDLEWARE = [
