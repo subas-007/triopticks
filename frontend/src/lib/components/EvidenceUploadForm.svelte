@@ -22,13 +22,16 @@
 		withName = false,
 		errors = null,
 		submitLabel,
-		onuploaded
+		onuploaded,
+		oncancel
 	}: {
 		action: string;
 		withName?: boolean;
 		errors?: UploadErrors | null;
 		submitLabel: string;
 		onuploaded?: (saved: { id: string; str: string }) => void;
+		/** In a dialog: shows Cancel beside the submit button, as the other dialogs do. */
+		oncancel?: () => void;
 	} = $props();
 
 	let files = $state<FileList | null>(null);
@@ -93,7 +96,10 @@
 		bind:value={observation}
 		errors={errors?.fields.observation}
 	/>
-	<div class="flex justify-end">
+	<div class="flex justify-end gap-2">
+		{#if oncancel}
+			<button type="button" class="btn-secondary" onclick={oncancel}>{m.cancel()}</button>
+		{/if}
 		<button type="submit" class="btn-primary" disabled={busy || (!files?.length && !link.trim())}>
 			{busy ? m.uploading() : submitLabel}
 		</button>

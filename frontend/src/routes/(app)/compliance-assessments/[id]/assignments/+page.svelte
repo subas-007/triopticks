@@ -35,7 +35,8 @@
 
 	const usersDef = getModel('users')!;
 	const PRIMARY: TransitionAction[] = ['start', 'submit', 'close'];
-	const INDENT = ['', 'pl-6', 'pl-10', 'pl-14'];
+	const INDENT = ['', 'pl-8', 'pl-12', 'pl-16'];
+	const requirementErrors = $derived($errors.requirement_assessments?._errors?.join(' ') ?? '');
 	const actionError = $derived(result && 'actionError' in result ? String(result.actionError) : null);
 	const actionId = $derived(result && 'actionId' in result ? String(result.actionId) : '');
 	const drafts = $derived(
@@ -118,13 +119,16 @@
 					toOption={(o) => ({ value: String(o.id), label: labelOf(usersDef, o) })}
 					errors={$errors.assignees as string[] | undefined}
 				/>
-				<fieldset class="flex flex-col gap-2" aria-describedby="requirements-hint">
-					<legend class="text-sm font-semibold text-text">
-						{m.ca_requirements_title()} <span class="text-danger-text">*</span>
+				<fieldset
+					class="flex flex-col gap-2"
+					aria-describedby="requirements-hint{requirementErrors ? ' requirements-error' : ''}"
+				>
+					<legend class="label">
+						{m.ca_requirements_title()}<span aria-hidden="true" class="text-danger-text"> *</span>
 					</legend>
-					<p id="requirements-hint" class="text-sm text-text-muted">{m.asg_requirements_hint()}</p>
-					{#if $errors.requirement_assessments?._errors?.length}
-						<p class="text-sm text-danger-text">{$errors.requirement_assessments._errors.join(' ')}</p>
+					<p id="requirements-hint" class="hint">{m.asg_requirements_hint()}</p>
+					{#if requirementErrors}
+						<p id="requirements-error" class="field-error">{requirementErrors}</p>
 					{/if}
 					{#if !data.sections}
 						<ErrorBanner
@@ -134,7 +138,7 @@
 					{:else}
 						<div class="max-h-96 overflow-y-auto rounded-sm border border-border">
 							{#each data.sections as section (section.node.id)}
-								<p class="bg-page px-4 py-2 text-sm font-semibold text-text">
+								<p class="bg-page px-4 py-3 text-sm font-semibold text-text">
 									{section.node.ref_id}
 									{section.node.name}
 								</p>

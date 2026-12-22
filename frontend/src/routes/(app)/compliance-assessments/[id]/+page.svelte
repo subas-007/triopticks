@@ -81,6 +81,9 @@
 {#key data.obj.id}
 	<DetailView urlModel="compliance-assessments" obj={data.obj} choices={data.choices}>
 		{#snippet actions()}
+			<a class="btn-secondary" href="/fe-api/compliance-assessments/{data.obj.id}/export/csv/" download>
+				{m.export_csv()}
+			</a>
 			{#if data.canViewAssignments}
 				<a class="btn-secondary" href="/compliance-assessments/{data.obj.id}/assignments">{m.asg_title()}</a>
 			{/if}

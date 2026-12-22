@@ -236,7 +236,7 @@
 										{formatValue(col, row[col.field], choices)}
 									{/if}
 									{#if flagged(col, row)}
-										<span class="ml-1 text-xs">({col.danger?.label()})</span>
+										<span class="ml-1">({col.danger?.label()})</span>
 									{/if}
 								</td>
 							{/each}

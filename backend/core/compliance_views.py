@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 from django.db import transaction
+from django.http import StreamingHttpResponse
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
+from django.utils.text import slugify
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_field, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
@@ -16,7 +19,14 @@ from rest_framework.response import Response
 
 from core import compliance
 from core import evidence as evidence_service
-from core.api import CREATE_DENIED, BaseModelSerializer, BaseModelViewSet, Conflict, ScopedRelatedField
+from core.api import (
+    CREATE_DENIED,
+    BaseModelSerializer,
+    BaseModelViewSet,
+    Conflict,
+    ScopedRelatedField,
+    csv_rows,
+)
 from core.control_views import AppliedControlSerializer, GapControlSerializer, create_gap_control
 from core.evidence_views import NAME_TAKEN as EVIDENCE_NAME_TAKEN
 from core.evidence_views import EvidenceSerializer, EvidenceViewSet, UploadEvidenceSerializer
@@ -278,6 +288,33 @@ class ComplianceAssessmentViewSet(BaseModelViewSet):
     @action(detail=True, methods=["post"])
     def unlock(self, request: Request, pk: str | None = None) -> Response:
         return self._set_lock(False)
+
+    # --- export (FR-CMP-11) ---
+    @extend_schema(
+        responses={(200, "text/csv"): OpenApiResponse(OpenApiTypes.STR, description="CSV with a header row")},
+        summary="Export the audit: one row per requirement the caller may view",
+        operation_id="compliance_assessments_export_audit_csv",
+    )
+    @action(detail=True, methods=["get"], url_path="export/csv", url_name="export-audit-csv")
+    def export_audit_csv(self, request: Request, pk: str | None = None) -> StreamingHttpResponse:
+        audit = self.get_object()
+        visible = (
+            RequirementAssessment.objects.filter(
+                compliance_assessment=audit,
+                pk__in=rbac.viewable_ids(request.user, RequirementAssessment),
+            )
+            .select_related("requirement")
+            .prefetch_related("applied_controls", "evidences")
+            .order_by("requirement__order_id")
+        )
+        rows = compliance.audit_csv_rows(audit, visible)
+        header = list(compliance.AUDIT_CSV_HEADER)
+        response = StreamingHttpResponse(csv_rows(header, iter(rows)), content_type="text/csv; charset=utf-8")
+        name = slugify(audit.name) or "audit"
+        response["Content-Disposition"] = (
+            f'attachment; filename="audit-{name}-{timezone.localdate().isoformat()}.csv"'
+        )
+        return response
 
     # --- metrics and tree (FR-CMP-06, FR-CMP-10) ---
     @extend_schema(

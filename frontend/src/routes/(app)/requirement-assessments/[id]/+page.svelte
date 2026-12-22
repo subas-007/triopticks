@@ -317,6 +317,7 @@
 			errors={uploadErrors}
 			submitLabel={m.evidence_upload_submit()}
 			onuploaded={onUploaded}
+			oncancel={() => (uploadOpen = false)}
 		/>
 	</ModalFrame>
 {/if}

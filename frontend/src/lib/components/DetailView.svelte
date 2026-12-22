@@ -59,7 +59,7 @@
 						{formatValue(col, obj[col.field], choices)}
 					{/if}
 					{#if col.danger && obj[col.danger.field]}
-						<span class="ml-1 text-xs">({col.danger.label()})</span>
+						<span class="ml-1">({col.danger.label()})</span>
 					{/if}
 				</dd>
 			{/each}

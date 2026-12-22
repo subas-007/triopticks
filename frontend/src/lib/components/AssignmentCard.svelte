@@ -40,7 +40,7 @@
 				<p class="mt-1 break-words whitespace-pre-line">{assignment.notes}</p>
 			</div>
 		{/if}
-		<dl class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
+		<dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-[12rem_1fr]">
 			<dt class="font-medium text-text-muted">{m.asg_assignees()}</dt>
 			<dd class="text-text">{assignment.assignees.map((a) => a.str).join(', ') || m.none()}</dd>
 			<dt class="font-medium text-text-muted">{m.f_framework()}</dt>

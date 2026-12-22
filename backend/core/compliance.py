@@ -207,3 +207,67 @@ def metrics(audit: ComplianceAssessment) -> dict[str, Any]:
         "score": average_score(sums["weighted"], sums["weight"]),
         "statuses": {s: by_status.get(s, 0) for s in RequirementAssessment.Status.values},
     }
+
+
+# --- audit export (FR-CMP-11) -----------------------------------------------------------------
+
+AUDIT_CSV_HEADER = (
+    "ref_id",
+    "name",
+    "section",
+    "selected",
+    "result",
+    "status",
+    "score",
+    "observation",
+    "applied_controls",
+    "evidences",
+    "review_state",
+    "review_observation",
+    "updated_at",
+)
+
+
+def audit_csv_rows(
+    audit: ComplianceAssessment, visible: Iterable[RequirementAssessment]
+) -> list[dict[str, Any]]:
+    """One row per assessable requirement the caller may view, in framework order (UAT-CMP-10).
+
+    `section` names the top-level section the requirement sits in, so the file can be grouped.
+    """
+    from library.models import RequirementNode
+
+    nodes = {n.urn: n for n in RequirementNode.objects.filter(framework_id=audit.framework_id)}
+
+    def section_of(node: Any) -> str:
+        top = node
+        for _ in range(50):
+            parent = nodes.get(top.parent_urn)
+            if parent is None:
+                break
+            top = parent
+        return "" if top is node else " ".join(filter(None, [top.ref_id, top.name]))
+
+    rows = []
+    for ra in visible:
+        node = ra.requirement
+        if not node.assessable:
+            continue
+        rows.append(
+            {
+                "ref_id": node.ref_id,
+                "name": node.name,
+                "section": section_of(node),
+                "selected": ra.selected,
+                "result": ra.result,
+                "status": ra.status,
+                "score": ra.score if ra.is_scored else None,
+                "observation": ra.observation,
+                "applied_controls": [c.name for c in ra.applied_controls.all()],
+                "evidences": [e.name for e in ra.evidences.all()],
+                "review_state": ra.review_state,
+                "review_observation": ra.review_observation,
+                "updated_at": ra.updated_at.isoformat(),
+            }
+        )
+    return rows
