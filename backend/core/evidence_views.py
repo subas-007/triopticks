@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from typing import Any, ClassVar
 
 import django_filters
@@ -97,6 +98,7 @@ class EvidenceSerializer(BaseModelSerializer):
 
 class EvidenceFilter(django_filters.FilterSet):
     expired = django_filters.BooleanFilter(method="filter_expired", label="Expired")
+    expiring = django_filters.BooleanFilter(method="filter_expiring", label="Expiring in the next 30 days")
 
     class Meta:
         model = Evidence
@@ -111,6 +113,11 @@ class EvidenceFilter(django_filters.FilterSet):
 
     def filter_expired(self, qs: QuerySet[Any], name: str, value: bool) -> QuerySet[Any]:
         q = Q(expiry_date__lt=clock.today())
+        return qs.filter(q) if value else qs.exclude(q)
+
+    def filter_expiring(self, qs: QuerySet[Any], name: str, value: bool) -> QuerySet[Any]:
+        today = clock.today()
+        q = Q(expiry_date__gte=today, expiry_date__lte=today + datetime.timedelta(days=30))
         return qs.filter(q) if value else qs.exclude(q)
 
 

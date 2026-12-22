@@ -357,6 +357,7 @@ class RiskScenarioSerializer(BaseModelSerializer):
 
 
 class RiskScenarioFilter(django_filters.FilterSet):
+    high = django_filters.BooleanFilter(method="filter_high", label="High risk (LG-21)")
     current_level = django_filters.NumberFilter()
     residual_level = django_filters.NumberFilter()
     current_proba = django_filters.NumberFilter()
@@ -377,6 +378,12 @@ class RiskScenarioFilter(django_filters.FilterSet):
             "existing_applied_controls",
             "owner",
         ]
+
+    def filter_high(self, qs: Any, name: str, value: bool) -> Any:
+        from core.analytics import high_q
+
+        q = high_q(self.request.user)
+        return qs.filter(q) if value else qs.exclude(q)
 
 
 class RiskScenarioViewSet(BaseModelViewSet):
