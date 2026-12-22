@@ -13,9 +13,9 @@ setup:  ## install dependencies, create .env
 	  echo "Created .env - set POSTGRES_PASSWORD and DEMO_PASSWORD"; }
 
 db:  ## start postgres only (published on 127.0.0.1:5432 for local dev)
-	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres
 
-migrate:
+migrate: db  ## needs postgres: a fresh clone runs `make setup migrate up`
 	cd backend && set -a && . ../.env && set +a && $(DEV_ENV) uv run python manage.py migrate
 
 seed:  ## demo data (available from Phase 3, WBS 3.6)
