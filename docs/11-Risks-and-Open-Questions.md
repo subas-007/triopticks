@@ -26,6 +26,8 @@ Per §0.5, contradictions are recorded instead of being silently resolved. Each 
 | OQ-18 | §6.2 | The Approver role has nothing to approve in R1 (risk acceptance is R2). | Keep the role (shape only); it acts as a viewer in R1. Document in the user guide. | No | — |
 | OQ-20 | §11.1 | The approved UI mockups (2026-12-21) group the sidebar as Workspace · Compliance · Risk · Controls & assets · Catalog · Administration (pinned to bottom) · Settings/Help, which may differ from the grouping order in §11.1. | **Resolved 2026-12-21 by product owner: the approved mockup order is binding** for `navData.ts`. Visibility rule LG-23 is unchanged (an item shows only with `view_<model>` somewhere; auditees see only My assignments). | Resolved | PO |
 | OQ-19 | §6.6 | Should Evidence status `expired` be stored or computed? R1 says computed on read, R2 adds a job. | Return a computed `effective_status`; leave stored `status` untouched until R2. | No | — |
+| OQ-21 | §6.2 vs §6.4, FR-LIB-10, UAT-LIB-10 | The §6.2 matrix gives Analysts only "V" on referential objects, but FR-LIB-10 and UAT-LIB-10 expect an Analyst to create a local reference control and threat in a domain. | Proposed: Analyst and Domain manager get `add/change/delete` on ReferenceControl and Threat **in domains only** (library objects stay read-only via LG-05). Decide before WBS 2.2. | No (Phase 2) | PO |
+| OQ-22 | §6.1, §6.2 | The 5-role domain manager "V C (own domain)" on RoleAssignment allowed escalation (assigning Administrator inside the domain). | **Resolved by ADR-0008:** a non-admin can grant only permissions they already hold on every covered folder (400 on `role`). | Resolved | Tech lead |
 
 ## 2. Project risk register
 
