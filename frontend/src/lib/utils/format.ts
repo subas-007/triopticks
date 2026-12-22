@@ -2,7 +2,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import type { Choice, Ref } from '#lib/types.ts';
-import { DRO_LABELS, OBJECTIVE_LABELS, OBJECTIVES, type ColumnDef } from './crud.ts';
+import { OBJECTIVE_LABELS, OBJECTIVES, type ColumnDef } from './crud.ts';
 
 /** A column's value; `field` may be a dotted path (`risk_levels.current`). */
 export function valueAt(row: Record<string, unknown>, field: string): unknown {
@@ -107,7 +107,7 @@ export function formatValue(col: ColumnDef, value: unknown, choices: Record<stri
 			if (!objectives) return m.none();
 			const parts = (['rpo', 'rto', 'mtd'] as const)
 				.filter((k) => typeof objectives[k]?.value === 'number')
-				.map((k) => `${DRO_LABELS[k]()}: ${formatDuration(objectives[k]?.value)}`);
+				.map((k) => `${k.toUpperCase()}: ${formatDuration(objectives[k]?.value)}`);
 			return parts.length ? parts.join(', ') : m.none();
 		}
 		case 'references': {

@@ -140,7 +140,8 @@
 	</DropdownMenu.Root>
 
 	<DropdownMenu.Root>
-		<DropdownMenu.Trigger class="btn-ghost h-9 gap-2" aria-label={m.user_menu()}>
+		<!-- Named by its own text (the visible name first), so speech input can use what it shows. -->
+		<DropdownMenu.Trigger class="btn-ghost h-9 gap-2">
 			<span
 				aria-hidden="true"
 				class="flex size-7 items-center justify-center rounded-full bg-primary-subtle text-xs font-semibold text-primary-hover"
@@ -150,6 +151,7 @@
 			<span class="hidden max-w-40 truncate text-sm text-text sm:inline">
 				{user.first_name || user.email}
 			</span>
+			<span class="sr-only">{m.user_menu()}</span>
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Portal>
 			<DropdownMenu.Content

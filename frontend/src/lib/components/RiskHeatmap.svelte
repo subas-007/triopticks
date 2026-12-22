@@ -34,7 +34,9 @@
 	const isSelected = (p: number, i: number) => selected?.probability === p && selected?.impact === i;
 </script>
 
-<div class="overflow-x-auto">
+<!-- A scrollable region is reachable by keyboard (it may be wider than its card on small screens). -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div class="overflow-x-auto" role="region" aria-label={caption} tabindex="0">
 	<table class="w-full text-left text-sm">
 		<caption class="px-4 pb-3 text-left text-text-muted">{caption}</caption>
 		<thead class="border-b border-border bg-page text-text-muted">
@@ -73,7 +75,7 @@
 		{#if count > 0 && onselect}
 			<button
 				type="button"
-				class="flex h-12 w-full min-w-20 cursor-pointer flex-col items-center justify-center rounded-sm border text-sm {TONE_CLASS[
+				class="flex h-12 w-full min-w-16 cursor-pointer flex-col items-center justify-center rounded-sm border text-sm {TONE_CLASS[
 					toneOf(level)
 				]} {isSelected(probability.id, impact.id)
 					? 'border-2 border-primary'
@@ -95,7 +97,7 @@
 			</button>
 		{:else}
 			<div
-				class="flex h-12 w-full min-w-20 flex-col items-center justify-center rounded-sm border border-border text-sm {TONE_CLASS[
+				class="flex h-12 w-full min-w-16 flex-col items-center justify-center rounded-sm border border-border text-sm {TONE_CLASS[
 					toneOf(level)
 				]}"
 			>

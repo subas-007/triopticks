@@ -102,7 +102,7 @@
 <div class="flex max-w-5xl flex-col gap-6">
 	<section aria-labelledby="scenario-heading" class="card">
 		<div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-			<h2 id="scenario-heading" class="flex-1 text-base font-semibold text-text">{m.model_riskscenario()}</h2>
+			<h2 id="scenario-heading" class="flex-1 text-base font-semibold text-text">{m.rs_summary()}</h2>
 			<RiskLevelChip level={preview('current')} />
 			{#if rights.delete}
 				<button type="button" class="btn-danger" onclick={() => (deleteOpen = true)}>
@@ -111,7 +111,7 @@
 			{/if}
 		</div>
 		<dl class="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-[12rem_1fr]">
-			<dt class="text-sm font-medium text-text-muted">{m.model_riskassessment()}</dt>
+			<dt class="text-sm font-medium text-text-muted">{m.f_risk_assessment()}</dt>
 			<dd class="text-sm text-text">
 				<a class="link" href="/risk-assessments/{data.assessment.id}">{data.assessment.name}</a>
 			</dd>

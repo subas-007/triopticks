@@ -32,6 +32,8 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
+      # ADR-0006: the E2E clock endpoint; off unless the shell (or CI) turns it on for a test stack.
+      E2E_CLOCK_ENABLED: ${E2E_CLOCK_ENABLED:-False}
     volumes: [attachments:/app/db/attachments]
     depends_on:
       postgres: { condition: service_healthy }

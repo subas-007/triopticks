@@ -23,7 +23,11 @@
 	import type { Choice } from '#lib/types.ts';
 
 	/** An audit's headline figures (§7.2–7.4) and its result distribution, every colour with a text label. */
-	let { figures, results }: { figures: AuditFigures; results: Choice[] } = $props();
+	let {
+		figures,
+		results,
+		withScore = true
+	}: { figures: AuditFigures; results: Choice[]; withScore?: boolean } = $props();
 
 	const RADIUS = 16;
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -58,10 +62,12 @@
 				{formatPercent(figures.compliance_percentage)}
 			</dd>
 		</div>
-		<div>
-			<dt class="text-sm font-medium text-text-muted">{m.metric_score()}</dt>
-			<dd class="font-heading text-2xl font-semibold text-text">{formatScore(figures.score)}</dd>
-		</div>
+		{#if withScore}
+			<div>
+				<dt class="text-sm font-medium text-text-muted">{m.metric_score()}</dt>
+				<dd class="font-heading text-2xl font-semibold text-text">{formatScore(figures.score)}</dd>
+			</div>
+		{/if}
 	</dl>
 
 	<div>

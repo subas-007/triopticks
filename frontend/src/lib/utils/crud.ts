@@ -1074,7 +1074,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 				columns: [
 					refId,
 					nameCol,
-					{ field: 'risk_assessment', label: () => m.model_riskassessment(), kind: 'fk' }
+					{ field: 'risk_assessment', label: () => m.f_risk_assessment(), kind: 'fk' }
 				],
 				href: '/risk-scenarios'
 			},
@@ -1185,7 +1185,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			refId,
 			nameCol,
 			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk' },
-			{ field: 'risk_matrix', label: () => m.model_riskmatrix(), kind: 'fk' },
+			{ field: 'risk_matrix', label: () => m.f_risk_matrix(), kind: 'fk' },
 			{
 				field: 'status',
 				label: () => m.f_status(),
@@ -1200,7 +1200,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			{ field: 'ref_id', label: () => m.f_ref_id() },
 			{ field: 'status', label: () => m.f_status(), kind: 'choice', choices: 'risk-assessments/status' },
 			{ field: 'perimeter', label: () => m.f_perimeter(), kind: 'fk' },
-			{ field: 'risk_matrix', label: () => m.model_riskmatrix(), kind: 'fk' },
+			{ field: 'risk_matrix', label: () => m.f_risk_matrix(), kind: 'fk' },
 			{ field: 'version', label: () => m.f_version() },
 			{ field: 'due_date', label: () => m.f_due_date(), kind: 'day' },
 			{ field: 'eta', label: () => m.f_eta(), kind: 'day' },
@@ -1224,7 +1224,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			{ name: 'perimeter', label: () => m.f_perimeter(), kind: 'fk', target: 'perimeters', required: true },
 			{
 				name: 'risk_matrix',
-				label: () => m.model_riskmatrix(),
+				label: () => m.f_risk_matrix(),
 				kind: 'fk',
 				target: 'risk-matrices',
 				required: true,
@@ -1256,7 +1256,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		columns: [
 			refId,
 			nameCol,
-			{ field: 'risk_assessment', label: () => m.model_riskassessment(), kind: 'fk' },
+			{ field: 'risk_assessment', label: () => m.f_risk_assessment(), kind: 'fk' },
 			{ field: 'assets', label: () => m.model_asset_plural(), kind: 'm2m' },
 			{ field: 'risk_levels.current', label: () => m.f_current_level(), kind: 'risk', sort: 'current_level' },
 			{
@@ -1280,7 +1280,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			{ name: 'description', label: () => m.f_description(), kind: 'textarea' },
 			{
 				name: 'risk_assessment',
-				label: () => m.model_riskassessment(),
+				label: () => m.f_risk_assessment(),
 				kind: 'fk',
 				target: 'risk-assessments',
 				required: true,
@@ -1291,7 +1291,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			domainFilter,
 			{
 				field: 'risk_assessment',
-				label: () => m.model_riskassessment(),
+				label: () => m.f_risk_assessment(),
 				kind: 'fk',
 				target: 'risk-assessments'
 			},

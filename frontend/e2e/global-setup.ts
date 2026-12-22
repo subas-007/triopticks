@@ -59,11 +59,12 @@ export default async function globalSetup(): Promise<void> {
 		if (!found) throw new Error(`No ${role} group.`);
 		return found.id;
 	};
-	const users: World['users'] = { manager: '', auditee: '', analyst: '' };
+	const users: World['users'] = { manager: '', auditee: '', analyst: '', reader: '' };
 	for (const [key, role] of [
 		['manager', 'Domain manager'],
 		['auditee', 'Auditee'],
-		['analyst', 'Analyst']
+		['analyst', 'Analyst'],
+		['reader', 'Reader']
 	] as const) {
 		const address = `${key}-${run}@e2e.test`;
 		const user = await json<{ id: string }>(
@@ -76,7 +77,20 @@ export default async function globalSetup(): Promise<void> {
 		);
 		users[key] = address;
 	}
-	const state: World = { run, domain, perimeter, framework, users };
+	// E2E-4 rates on the demo library's matrix; E2E-5 tries to change a control it may only read.
+	const matrices = await json<{ results: { id: string; name: string }[] }>(
+		await api.get('/api/risk-matrices/?limit=200'),
+		'risk matrices'
+	);
+	const matrix = matrices.results[0];
+	if (!matrix) throw new Error('No risk matrix.');
+	const control = await json<{ id: string; name: string }>(
+		await api.post('/api/applied-controls/', {
+			data: { name: `Read-only control ${run}`, folder: domain.id }
+		}),
+		'control'
+	);
+	const state: World = { run, domain, perimeter, framework, matrix, control, users };
 	writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
 	await api.dispose();
 	await anon.dispose();

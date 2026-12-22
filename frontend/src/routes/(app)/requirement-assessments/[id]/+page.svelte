@@ -107,7 +107,7 @@
 				{m.asg_banner_assignee({ status: assignmentStatus })}
 			{:else}
 				{m.asg_banner_team({ status: assignmentStatus, names: assignment.assignees.join(', ') })}
-				<a class="link" href="/compliance-assessments/{data.audit.id}/assignments">
+				<a class="link underline" href="/compliance-assessments/{data.audit.id}/assignments">
 					{m.asg_view_assignments()}
 				</a>
 			{/if}

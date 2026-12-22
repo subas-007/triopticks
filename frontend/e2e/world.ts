@@ -11,7 +11,9 @@ export interface World {
 	domain: { id: string; name: string };
 	perimeter: { id: string; name: string };
 	framework: { id: string; name: string };
-	users: { manager: string; auditee: string; analyst: string };
+	matrix: { id: string; name: string };
+	control: { id: string; name: string };
+	users: { manager: string; auditee: string; analyst: string; reader: string };
 }
 
 export function world(): World {

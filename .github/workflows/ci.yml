@@ -138,7 +138,7 @@ jobs:
       - name: build images
         run: docker build -t triopticks-backend backend && docker build -t triopticks-frontend frontend
 
-  # Spec §14: E2E against the compose stack. Gate G2 runs flows 2, 3 (without the dashboard) and 6.
+  # Spec §14: E2E flows 1-6 and the a11y suite against the compose stack, demo data on, test clock on.
   e2e:
     needs: [images]
     runs-on: ubuntu-latest
@@ -156,6 +156,8 @@ jobs:
               -e "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD/" .env.example > .env
       - name: start the stack
         run: docker compose up -d --build --wait
+        env:
+          E2E_CLOCK_ENABLED: "True"
       - uses: pnpm/action-setup@v6.1.1
         with:
           package_json_file: frontend/package.json

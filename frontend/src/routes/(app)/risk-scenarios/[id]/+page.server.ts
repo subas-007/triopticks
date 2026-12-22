@@ -13,6 +13,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const def = getModel('risk-scenarios')!;
+const EXTRA_CHOICES = ['risk-scenarios/strength_of_knowledge', 'risk-scenarios/qualifications'];
 const REFS = [
 	'assets',
 	'threats',
@@ -26,10 +27,16 @@ export const load: PageServerLoad = async (event) => {
 	if (!UUID.test(event.params.id)) error(404, m.error_404_title());
 	const scenario = await getJson<ApiObject>(event, `/risk-scenarios/${event.params.id}/`);
 	const assessment = scenario.risk_assessment as Ref;
-	const [assessmentObj, matrixRes, choices, priorities] = await Promise.all([
+	const [assessmentObj, matrixRes, choices, extra, priorities] = await Promise.all([
 		getJson<ApiObject>(event, `/risk-assessments/${assessment.id}/`),
 		api(event, `/risk-assessments/${assessment.id}/matrix/`),
 		loadChoices(event, def),
+		Promise.all(
+			EXTRA_CHOICES.map(async (key) => {
+				const r = await api(event, `/${key}/`);
+				return [key, r.ok ? ((await readJson<Choice[]>(r)) ?? []) : []] as const;
+			})
+		),
 		api(event, '/applied-controls/priority/').then(async (r) =>
 			r.ok ? ((await readJson<Choice[]>(r)) ?? []) : []
 		)
@@ -63,7 +70,7 @@ export const load: PageServerLoad = async (event) => {
 		scenario,
 		assessment: { id: assessment.id, name: assessment.str, is_locked: Boolean(assessmentObj.is_locked) },
 		definition: matrix?.definition ?? null,
-		choices,
+		choices: { ...choices, ...Object.fromEntries(extra) },
 		priorities: priorities.map((p) => ({ value: String(p.value), label: p.label })),
 		refs,
 		form: await superValidate(values, zod4(scenarioSchema), { errors: false }),
