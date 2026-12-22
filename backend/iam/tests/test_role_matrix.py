@@ -156,3 +156,18 @@ def test_reader_patch_returns_403(world, make_user, client_for):
     p = Perimeter.objects.create(name="Office", folder=world["corp"])
     resp = client_for(reader).patch(f"/api/perimeters/{p.pk}/", {"name": "Hacked"}, format="json")
     assert resp.status_code == 403
+
+
+def test_local_referential_objects_oq21():
+    """OQ-21 (PO 2026-12-22): Domain managers and Analysts manage local reference controls and
+    threats; other referential objects stay view-only. Domain grants keep it out of root."""
+    from iam.builtins import ANALYST, APPROVER, AUDITEE, DOMAIN_MANAGER, READER, expected_codenames
+
+    for role in (DOMAIN_MANAGER, ANALYST):
+        codes = expected_codenames(role)
+        for model in ("referencecontrol", "threat"):
+            assert {f"{v}_{model}" for v in ("view", "add", "change", "delete")} <= codes
+        assert "add_framework" not in codes and "add_riskmatrix" not in codes
+    for role in (APPROVER, READER, AUDITEE):
+        codes = expected_codenames(role)
+        assert "view_threat" in codes and "add_threat" not in codes and "add_referencecontrol" not in codes

@@ -66,6 +66,20 @@ MATRIX: dict[str, dict[str, str]] = {
         }
         for m in REFERENTIAL
     },
+    # OQ-21 (PO, 2026-12-22): Domain managers and Analysts keep local reference controls and threats.
+    # Their grants are on domains, so add/change/delete reach domains only, never root. Objects loaded
+    # from a library stay read-only for everyone (LG-05, WBS 2.1).
+    **{
+        m: {
+            ADMINISTRATOR: "VACD",
+            DOMAIN_MANAGER: "VACD",
+            ANALYST: "VACD",
+            APPROVER: "V",
+            READER: "V",
+            AUDITEE: "V",
+        }
+        for m in ("referencecontrol", "threat")
+    },
     "complianceassessment": {
         ADMINISTRATOR: "VACD",
         DOMAIN_MANAGER: "VACD",

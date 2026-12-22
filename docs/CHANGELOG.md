@@ -28,7 +28,7 @@ Branch `phase-1-foundation`: 54690e3 (backend), c2020be (ops), 1edeed7 (OQ-21/22
 1. Settings → Access tokens: *Revoke* opens a dialog titled "Delete {name}?" with a *Delete* button and a "Deleted" toast. That is two names for one action. Fix: title, confirm and toast props on DeleteConfirmModal.
 2. User menu → *Profile* opens `/settings/preferences`, which holds only theme and language. It needs either a real profile page or the label "Preferences".
 3. A `?folder=` the user can't see is now ignored (fixed 2026-12-22, b25bdb6), but the active-filter chip still shows the raw id from the URL until the filter is cleared.
-- OQ-21 (Analyst creating local reference controls and threats) needs a PO decision **before WBS 2.2**.
+- OQ-21 (Analyst creating local reference controls and threats): **resolved 2026-12-22, PO: yes.** Domain managers and Analysts get add/change/delete on ReferenceControl and Threat in their domains; library objects stay read-only. The role matrix carries it now; it takes effect when the models land in WBS 2.1–2.2.
 - Kept by decision: the audit log sits under Settings, because the docs/12 sidebar is binding. The Checkbox keeps its inline label.
 
 **Fixed during the phase (worth knowing)**
@@ -79,7 +79,7 @@ frontend$ pnpm run build && pnpm audit   -> built; no known vulnerabilities
 | CSP, HSTS, X-Frame-Options, X-Content-Type-Options | all 4 present |
 | Oracle and role-matrix tests | 46 passed |
 
-**Next step:** get the PO decision on OQ-21, then start Phase 2 / S3 with WBS 2.1 (library JSON Schema, upload and import). Add Playwright E2E-1 and the axe run when the demo seed lands (WBS 3.6), and fix open items 1–2 alongside.
+**Next step:** start Phase 2 / S3 with WBS 2.1 (library JSON Schema, upload and import). Add Playwright E2E-1 and the axe run when the demo seed lands (WBS 3.6), and fix open items 1–2 alongside.
 
 ## Phase 0 — Readiness — 2026-12-21
 
