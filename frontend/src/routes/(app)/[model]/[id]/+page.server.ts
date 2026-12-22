@@ -16,6 +16,8 @@ export const load: PageServerLoad = async (event) => {
 		getJson<ApiObject>(event, `/${def.endpoint}/${event.params.id}/`),
 		loadChoices(event, def)
 	]);
+	// Rows managed on another page (assignments, on their audit) have no detail page of their own.
+	if (def.openAt) redirect(303, def.openAt(obj));
 	const name = labelOf(def, obj);
 	// Frameworks show their requirement tree (FR-LIB-09); a failure leaves the rest of the page usable.
 	let tree: { children: unknown[] } | null = null;

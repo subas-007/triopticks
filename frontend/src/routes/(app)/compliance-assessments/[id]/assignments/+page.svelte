@@ -120,7 +120,7 @@
 					errors={$errors.assignees as string[] | undefined}
 				/>
 				<fieldset
-					class="flex flex-col gap-2"
+					class="flex flex-col"
 					aria-describedby="requirements-hint{requirementErrors ? ' requirements-error' : ''}"
 				>
 					<legend class="label">
@@ -131,12 +131,14 @@
 						<p id="requirements-error" class="field-error">{requirementErrors}</p>
 					{/if}
 					{#if !data.sections}
-						<ErrorBanner
-							messages={m.load_failed()}
-							onretry={() => goto(page.url.href, { refreshAll: true })}
-						/>
+						<div class="mt-2">
+							<ErrorBanner
+								messages={m.load_failed()}
+								onretry={() => goto(page.url.href, { refreshAll: true })}
+							/>
+						</div>
 					{:else}
-						<div class="max-h-96 overflow-y-auto rounded-sm border border-border">
+						<div class="mt-2 max-h-96 overflow-y-auto rounded-sm border border-border">
 							{#each data.sections as section (section.node.id)}
 								<p class="bg-page px-4 py-3 text-sm font-semibold text-text">
 									{section.node.ref_id}

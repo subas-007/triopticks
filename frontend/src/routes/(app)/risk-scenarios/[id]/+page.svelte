@@ -218,7 +218,10 @@
 					{/each}
 				</div>
 				{#if residualHigh}
-					<p role="status" class="mt-4 rounded-md bg-high-bg px-4 py-3 text-sm text-high-fg">
+					<p
+						role="status"
+						class="mt-4 rounded-md border border-high-fg/30 bg-high-bg px-4 py-3 text-sm text-high-fg"
+					>
 						{m.rs_residual_warning()}
 					</p>
 				{/if}

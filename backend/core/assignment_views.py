@@ -122,8 +122,16 @@ class NotesSerializer(serializers.Serializer):
 class RequirementAssignmentViewSet(BaseModelViewSet):
     model = RequirementAssignment
     serializer_class = AssignmentSerializer
-    filterset_fields: ClassVar = ["compliance_assessment", "status", "assignees"]
-    ordering_fields: ClassVar = ["created_at", "updated_at", "status"]
+    filterset_fields: ClassVar = ["folder", "compliance_assessment", "status", "assignees"]
+    # The cross-audit list (docs/12 Compliance · Assignments, OQ-25): find by audit or assignee.
+    search_fields: ClassVar = [
+        "compliance_assessment__name",
+        "compliance_assessment__ref_id",
+        "assignees__email",
+        "assignees__first_name",
+        "assignees__last_name",
+    ]
+    ordering_fields: ClassVar = ["created_at", "updated_at", "status", "compliance_assessment__name"]
     ordering: ClassVar = ["-created_at"]
     permission_overrides: ClassVar = dict.fromkeys(
         assignments.HOLDER_ACTIONS, "transition_requirementassignment"

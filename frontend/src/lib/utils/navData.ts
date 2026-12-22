@@ -43,6 +43,11 @@ export const NAV: NavGroup[] = [
 				label: () => m.model_complianceassessment_plural(),
 				model: 'complianceassessment'
 			},
+			{
+				href: '/requirement-assignments',
+				label: () => m.model_requirementassignment_plural(),
+				model: 'requirementassignment'
+			},
 			{ href: '/evidences', label: () => m.model_evidence_plural(), model: 'evidence' }
 		]
 	},

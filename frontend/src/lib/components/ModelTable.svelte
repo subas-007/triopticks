@@ -22,6 +22,7 @@
 		permissions,
 		canAdd,
 		exportHref,
+		ignoredFilters = [],
 		onadd
 	}: {
 		urlModel: UrlModel;
@@ -33,6 +34,8 @@
 		canAdd: boolean;
 		/** The current filtered list as CSV (FR-RPT-03). */
 		exportHref: string;
+		/** URL filters the server did not apply (a domain the user can't see): no chip for them. */
+		ignoredFilters?: string[];
 		onadd: () => void;
 	} = $props();
 
@@ -41,7 +44,9 @@
 	const limit = $derived(Number(params.get('limit') ?? 50) || 50);
 	const offset = $derived(Number(params.get('offset') ?? 0) || 0);
 	const ordering = $derived(params.get('ordering') ?? def.defaultOrdering ?? '');
-	const activeFilters = $derived(def.filters.filter((f) => params.get(f.field)));
+	const activeFilters = $derived(
+		def.filters.filter((f) => params.get(f.field) && !ignoredFilters.includes(f.field))
+	);
 	const loading = $derived(navigating.to?.url.pathname === page.url.pathname);
 
 	let search = $state(page.url.searchParams.get('search') ?? '');
@@ -80,6 +85,11 @@
 		if (f?.kind === 'bool') return value === 'true' ? m.yes() : m.no();
 		const list = f?.kind === 'choice' ? choices[f.choices ?? ''] : filterOptions[field];
 		return list?.find((c) => String(c.value) === value)?.label ?? value;
+	}
+
+	/** Where a row opens: its detail page, or the page that manages it (`openAt`). */
+	function rowHref(row: ApiObject): string {
+		return def.openAt ? def.openAt(row) : `/${urlModel}/${row.id}`;
 	}
 
 	/** A column whose `danger` flag is set on this row (e.g. an overdue ETA). */
@@ -231,7 +241,7 @@
 							{#each def.columns as col, i (col.field)}
 								<td class="h-11 px-4 {flagged(col, row) ? 'font-medium text-danger-text' : 'text-text'}">
 									{#if i === 0}
-										<a class="link font-medium" href="/{urlModel}/{row.id}">
+										<a class="link font-medium" href={rowHref(row)}>
 											{formatValue(col, valueAt(row, col.field), choices)}
 										</a>
 									{:else if col.kind === 'risk'}
@@ -248,10 +258,10 @@
 								<div class="flex justify-end gap-1">
 									<a
 										class="btn-ghost h-8"
-										href="/{urlModel}/{row.id}"
-										aria-label="{m.view()} {labelOf(def, row)}"
+										href={rowHref(row)}
+										aria-label="{def.openAt ? m.asg_open() : m.view()} {labelOf(def, row)}"
 									>
-										{m.view()}
+										{def.openAt ? m.asg_open() : m.view()}
 									</a>
 									{#if rowCan(def, row, 'change', permissions)}
 										<a

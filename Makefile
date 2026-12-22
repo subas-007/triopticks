@@ -3,14 +3,19 @@ SHELL := /bin/sh
 COMPOSE := COMPOSE_BAKE=false docker compose
 DEV_ENV := DJANGO_DEBUG=True DB_HOST=localhost DB_PORT=5432
 
-.PHONY: setup db migrate seed dev test test-backend test-frontend e2e up down logs schema lint
+.PHONY: env setup db migrate seed dev test test-backend test-frontend e2e up down logs schema lint
 
-setup:  ## install dependencies, create .env
+env:  ## create .env from .env.example with random secrets (needs only a POSIX shell); keeps an existing one
+	@[ -f .env ] || { \
+	  rnd() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "$$1"; }; \
+	  sed -e "s|^DJANGO_SECRET_KEY=change-me|DJANGO_SECRET_KEY=$$(rnd 50)|" \
+	      -e "s|^POSTGRES_PASSWORD=change-me|POSTGRES_PASSWORD=$$(rnd 32)|" \
+	      -e "s|^DEMO_PASSWORD=change-me|DEMO_PASSWORD=Demo-$$(rnd 16)|" .env.example > .env; \
+	  echo "Created .env with random secrets. The demo users' password is DEMO_PASSWORD in .env."; }
+
+setup: env  ## install backend and frontend dependencies (for development), create .env
 	cd backend && uv sync
 	@if [ -d frontend ]; then cd frontend && pnpm install; fi
-	@[ -f .env ] || { cp .env.example .env; secret=$$(uv run --no-project python -c 'import secrets;print(secrets.token_urlsafe(50))'); \
-	  sed -i.bak "s|^DJANGO_SECRET_KEY=change-me|DJANGO_SECRET_KEY=$$secret|" .env && rm -f .env.bak; \
-	  echo "Created .env - set POSTGRES_PASSWORD and DEMO_PASSWORD"; }
 
 db:  ## start postgres only (published on 127.0.0.1:5432 for local dev)
 	$(COMPOSE) -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres
@@ -33,11 +38,11 @@ test-backend:
 test-frontend:
 	cd frontend && pnpm run test:unit -- --run
 
-e2e:  ## E2E flows 1-6 + axe; needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD
+e2e: env  ## E2E flows 1-6 + axe; needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD
 	E2E_CLOCK_ENABLED=True $(COMPOSE) up -d --build --wait && cd frontend && pnpm exec playwright test
 
-up:  ## full stack behind Caddy on https://localhost:8443
-	$(COMPOSE) up -d --build
+up: env  ## full stack behind Caddy on https://localhost:8443
+	$(COMPOSE) up -d --build --wait
 
 down:
 	$(COMPOSE) down

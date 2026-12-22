@@ -9,6 +9,7 @@ const STATIC = [
 	'/analytics',
 	'/my-assignments',
 	'/compliance-assessments',
+	'/requirement-assignments',
 	'/evidences',
 	'/risk-assessments',
 	'/risk-scenarios',

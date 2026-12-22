@@ -1,5 +1,26 @@
 # Changelog
 
+## After Gate G3 — product owner review items — 2026-12-23
+
+**Done**
+- OQ-25 resolved: *Compliance → Assignments* (`/requirement-assignments`) lists every assignment the user may view, across audits. It has the shared list's search (audit name or reference, assignee email or name), filters (domain, audit, status, assignee), sort, paging and CSV export. Each row opens on its audit's assignments page, where assignments are still created, started, reviewed and closed. The API list gained `search`, the `folder` filter and ordering by audit name.
+- `make env` creates `.env` with random secrets using only a POSIX shell, and `make up`, `make setup` and `make e2e` run it. A clean host needs only Docker and `make`: `git clone … && make up`. `make up` now waits until every service is healthy.
+- UI items left open earlier:
+  - The scenario editor's residual warning is written like the shared banner (border, padding, type) in the high-risk tone.
+  - The account menu item that opens Preferences is now called *Preferences*, not *Profile*.
+  - A `?folder=` the user can't see no longer shows as a filter chip.
+  - The assignment form's requirements group no longer doubles its spacing.
+
+**Decisions**
+1. The cross-audit list is the shared generic list. A new registry option `openAt` sends each row to the page that manages it, labelled *Open*, with no Add, Edit, Delete or detail page; `/requirement-assignments/<id>` redirects to the audit's assignments page.
+2. Default order: most recently updated first. Status is shown as text like every other list's status column; the coloured badge stays on the assignment cards.
+3. The item sits between Audits and Evidence (docs/12) and shows with `view_requirementassignment`, so auditees still see only *My assignments*.
+
+4. Rows of one audit share their link name (the audit's). The UI check noted it; it is kept because those links all open the same page, the audit's assignments page.
+5. No framework filter: the audit filter covers it, and the framework is a column.
+
+**UI check** (separate agent): the planted difference was found, and all seven checklist lines passed in the first round.
+
 ## Phase 3 — Assets, risk, analytics — 2026-12-23
 
 Branch `phase-1-foundation`: ba968a9 (3.1, 3.2, 3.4 API), 706c7eb (3.5, 3.6 API), d608674 (3.1–3.4 UI), 28c6df2 (3.5–3.7: dashboard, E2E, a11y), and this report (3.7 responsive fix, 3.8 docs).

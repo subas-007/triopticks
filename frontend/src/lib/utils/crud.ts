@@ -144,6 +144,11 @@ export interface ModelDef {
 	/** Evidences: the revisions table, downloads and the upload form. */
 	revisions?: boolean;
 	related?: RelatedDef[];
+	/**
+	 * Rows are managed on another page (assignments, on their audit): the list links each row there
+	 * with an "Open" action, and has no Add, Edit, Delete or detail page of its own.
+	 */
+	openAt?: (row: Record<string, unknown>) => string;
 }
 
 const created: ColumnDef = {
@@ -220,6 +225,7 @@ export const URL_MODELS = [
 	'threats',
 	'risk-matrices',
 	'compliance-assessments',
+	'requirement-assignments',
 	'applied-controls',
 	'evidences',
 	'assets',
@@ -737,6 +743,60 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		],
 		search: true,
 		defaultOrdering: '-created_at'
+	},
+	// docs/12 Compliance · Assignments (OQ-25): every assignment the user may view, across audits.
+	// They are created and moved through their states on the audit's assignments page.
+	'requirement-assignments': {
+		urlModel: 'requirement-assignments',
+		endpoint: 'requirement-assignments',
+		model: 'requirementassignment',
+		singular: () => m.model_requirementassignment(),
+		plural: () => m.model_requirementassignment_plural(),
+		nameField: 'compliance_assessment',
+		columns: [
+			{
+				field: 'compliance_assessment',
+				label: () => m.f_audit(),
+				kind: 'fk',
+				sort: 'compliance_assessment__name'
+			},
+			{ field: 'framework', label: () => m.f_framework(), kind: 'fk' },
+			{ field: 'folder', label: () => m.f_folder(), kind: 'fk' },
+			{ field: 'assignees', label: () => m.asg_assignees(), kind: 'm2m' },
+			{
+				field: 'status',
+				label: () => m.f_status(),
+				kind: 'choice',
+				choices: 'requirement-assignments/status',
+				sort: 'status'
+			},
+			{ field: 'requirements_count', label: () => m.f_requirements_count() },
+			{ field: 'progress', label: () => m.f_progress(), kind: 'percent' },
+			{ field: 'updated_at', label: () => m.f_updated_at(), kind: 'date', sort: 'updated_at' }
+		],
+		detail: [],
+		fields: [],
+		filters: [
+			domainFilter,
+			{
+				field: 'compliance_assessment',
+				label: () => m.f_audit(),
+				kind: 'fk',
+				target: 'compliance-assessments'
+			},
+			{
+				field: 'status',
+				label: () => m.f_status(),
+				kind: 'choice',
+				choices: 'requirement-assignments/status'
+			},
+			{ field: 'assignees', label: () => m.asg_assignees(), kind: 'fk', target: 'users' }
+		],
+		search: true,
+		defaultOrdering: '-updated_at',
+		noCreate: true,
+		openAt: (row) =>
+			`/compliance-assessments/${String((row.compliance_assessment as { id?: unknown } | null)?.id ?? '')}/assignments`
 	},
 	'applied-controls': {
 		urlModel: 'applied-controls',
@@ -1349,6 +1409,7 @@ export function rowCan(
 	verb: 'change' | 'delete',
 	permissions: Record<string, string[]> | undefined
 ): boolean {
+	if (def.openAt) return false;
 	if (def.builtinReadOnly && row.builtin) return false;
 	if (def.libraryReadOnly && row.library) return false;
 	const ids = permissions?.[`${verb}_${def.model}`];

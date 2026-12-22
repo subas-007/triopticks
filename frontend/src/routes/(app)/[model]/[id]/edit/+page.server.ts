@@ -14,6 +14,7 @@ export const load: PageServerLoad = async (event) => {
 	const def = modelOr404(event.params.model);
 	if (!UUID.test(event.params.id)) error(404, m.error_404_title());
 	const obj = await getJson<ApiObject>(event, `/${def.endpoint}/${event.params.id}/`);
+	if (def.openAt) redirect(303, def.openAt(obj));
 	// LG-23: no edit form without the right; the API would refuse the save anyway.
 	if (
 		!obj.permissions?.change ||

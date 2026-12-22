@@ -8,7 +8,8 @@ test('an assignment goes through review', async ({ page }) => {
 	const name = `Assigned audit ${w.run}`;
 	await login(page, w.users.manager);
 	const auditUrl = await createAudit(page, w, name);
-	await page.getByRole('link', { name: 'Assignments', exact: true }).click();
+	// The audit's own link (the sidebar has a cross-audit "Assignments" item too).
+	await page.getByRole('main').getByRole('link', { name: 'Assignments', exact: true }).click();
 	await page.waitForURL(/\/assignments$/);
 	const assignmentsUrl = page.url();
 
@@ -42,9 +43,21 @@ test('an assignment goes through review', async ({ page }) => {
 	await card.getByRole('button', { name: 'Submit for review' }).click();
 	await expect(page.getByText('Submitted for review.')).toBeVisible();
 
-	// The manager asks for changes.
+	// The manager finds it in the cross-audit list (docs/12, OQ-25), waiting for review, and opens
+	// it on its audit.
 	await login(page, w.users.manager);
-	await page.goto(assignmentsUrl);
+	await page
+		.getByRole('navigation', { name: 'Main navigation' })
+		.getByRole('link', { name: 'Assignments', exact: true })
+		.click();
+	await page.waitForURL(/\/requirement-assignments/);
+	await page.getByRole('searchbox').fill(name);
+	await page.waitForURL(/search=/);
+	const row = page.getByRole('row').filter({ hasText: name });
+	await expect(row).toHaveCount(1);
+	await expect(row).toContainText('Submitted');
+	await row.getByRole('link', { name: `Open ${name}` }).click();
+	await expect(page).toHaveURL(assignmentsUrl);
 	await page.getByRole('button', { name: 'Request changes' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Notes').fill('Attach the signed policy.');

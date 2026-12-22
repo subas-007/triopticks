@@ -63,6 +63,8 @@ export const load: PageServerLoad = async (event) => {
 		choices,
 		filterOptions,
 		canAdd,
+		// A ?folder= the user can't see was not applied, so no chip shows it as a filter.
+		ignoredFilters: asked && asked !== folder ? ['folder'] : [],
 		exportHref: `/fe-api/${def.endpoint}/export/csv/?${exportQuery}`,
 		permissionOptions:
 			def.fields.some((f) => f.kind === 'codenames') && canAdd ? await loadPermissionOptions(event) : [],

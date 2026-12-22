@@ -151,6 +151,7 @@ An assignment gives one or more users a set of requirement assessments from one 
 - A transition that the current state does not allow returns `409 {"detail": "Invalid transition from <a> to <b>."}`.
 - A requirement can be in only one open (not closed) assignment at a time: `400 {"requirement_assessments": ["Already in an open assignment: GOV-1."]}`.
 - An assignment can be changed or deleted only in `draft` (otherwise 409).
+- The list `GET /api/requirement-assignments/` covers every assignment the caller may view, across audits (the web app's *Compliance → Assignments*). It filters by `folder`, `compliance_assessment`, `status` and `assignees`. `search` matches the audit's name and `ref_id` and the assignees' email and names. `ordering` accepts `created_at`, `updated_at`, `status` and `compliance_assessment__name`. Like every list, it has a CSV export at `export/csv/`.
 - `GET /<id>/events/` is the history; `GET mine/` lists the caller's assignments, those needing work first (changes requested, then in progress, submitted, closed). The detail response carries `actions`, the transitions the caller may run now.
 - **Assignees** see an assignment once it is started. While it is `in_progress` or `changes_requested` they may change only `result`, `score`, `observation`, `status`, `evidences` and `applied_controls` on its requirements (other fields: 403), upload evidence to them, and add revisions to evidence linked to them. Outside those states they can read but not write.
 

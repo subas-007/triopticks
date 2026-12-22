@@ -10,14 +10,16 @@ The engineering documents are in [`docs/`](docs/00-INDEX.md) and the API referen
 
 ## Run it (about 10 minutes)
 
-You need Docker with Compose v2, `make`, and for development also Python 3.14 with
-[uv](https://docs.astral.sh/uv/) and Node 24+ with pnpm.
+To run it you need only Docker with Compose v2 and `make`. For development you also need Python 3.14
+with [uv](https://docs.astral.sh/uv/) and Node 24+ with pnpm.
 
 ```sh
 git clone https://github.com/subas-007/triopticks.git && cd triopticks
-cp .env.example .env        # then replace every change-me (make setup does it and installs dependencies)
-make up                     # PostgreSQL, API, web app and Caddy on https://localhost:8443
+make up     # creates .env with random secrets, then PostgreSQL, API, web app and Caddy on https://localhost:8443
 ```
+
+`make up` returns once every service is healthy. On a first run most of the time goes into
+downloading base images and building the two app images.
 
 Open <https://localhost:8443>. Your browser warns about the certificate: Caddy issues a local one
 (`tls internal`). The first visit opens **First run**:
@@ -37,7 +39,8 @@ reloading replaces it and leaves everything else alone.
 
 | Command | What it does |
 |---|---|
-| `make setup` | install backend and frontend dependencies; create `.env` with a fresh secret key |
+| `make env` | create `.env` from `.env.example` with random secrets (`make up` and `make setup` run it; an existing `.env` is kept) |
+| `make setup` | install backend and frontend dependencies for development; create `.env` |
 | `make up` / `make down` / `make logs` | full stack behind Caddy on https://localhost:8443 |
 | `make seed` | load or reset the demo data in the running stack |
 | `make db` / `make migrate` | PostgreSQL only (port 5432 on localhost), then migrations, for local development |

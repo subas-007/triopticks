@@ -165,7 +165,7 @@
 				</div>
 				<DropdownMenu.Separator class="my-1 h-px bg-border" />
 				<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings/preferences')}>
-					{m.profile()}
+					{m.preferences()}
 				</DropdownMenu.Item>
 				<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings/password')}>
 					{m.change_password()}

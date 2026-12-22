@@ -428,3 +428,49 @@ def test_audit_move_carries_assignments(audit, ras, admin_user, admin_client, ma
     assert resp.status_code == 200, resp.content
     assignment.refresh_from_db()
     assert assignment.folder_id == elsewhere.pk
+
+
+# --- the cross-audit list (docs/12 Compliance · Assignments, OQ-25) ----------------------------
+
+
+def test_cross_audit_list_search_filters_and_scope(audit, ras, corp, make_domain, make_user, client_for):
+    other_domain = make_domain("Other")
+    other = create_audit(
+        {
+            "name": "Lab review",
+            "perimeter": Perimeter.objects.create(name="Lab", folder=other_domain),
+            "framework": Framework.objects.get(),
+        }
+    )
+    other_ras = list(
+        RequirementAssessment.objects.filter(compliance_assessment=other, requirement__assessable=True)
+    )
+    ann = make_user("ann.smith@example.test", first_name="Ann", last_name="Smith")
+    bob = make_user("bob.smith@example.test", first_name="Bob", last_name="Smith")
+    here = make_assignment(audit, [ann, bob], ras[:1], status=S.IN_PROGRESS)
+    there = make_assignment(other, [bob], other_ras[:1])
+
+    admin = make_user(superuser=True)
+    api = client_for(admin)
+    rows = api.get(BASE).json()
+    assert {r["id"] for r in rows["results"]} == {str(here.pk), str(there.pk)}
+    # Two matching assignees on one assignment still list it once.
+    smith = api.get(BASE, {"search": "smith"}).json()
+    assert smith["count"] == 2 and len({r["id"] for r in smith["results"]}) == 2
+    assert [r["id"] for r in api.get(BASE, {"search": "ann"}).json()["results"]] == [str(here.pk)]
+    assert [r["id"] for r in api.get(BASE, {"search": "lab rev"}).json()["results"]] == [str(there.pk)]
+    assert [r["id"] for r in api.get(BASE, {"folder": str(other_domain.pk)}).json()["results"]] == [
+        str(there.pk)
+    ]
+    ordered = api.get(BASE, {"ordering": "compliance_assessment__name"}).json()["results"]
+    assert [r["compliance_assessment"]["str"] for r in ordered] == ["Lab review", "Q1"]
+
+    # A reader of one domain sees only that domain's assignments, in the list and the export.
+    reader = make_user()
+    grant(reader, corp, "Reader")
+    scoped = client_for(reader)
+    assert [r["id"] for r in scoped.get(BASE).json()["results"]] == [str(here.pk)]
+    csv = scoped.get(f"{BASE}export/csv/", {"search": "smith"})
+    assert csv.status_code == 200
+    body = b"".join(csv.streaming_content).decode()
+    assert body.count("\n") == 2 and "Q1" in body and "Lab review" not in body
