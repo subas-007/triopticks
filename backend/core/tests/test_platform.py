@@ -207,3 +207,56 @@ def test_ref_id_requires_transaction():
 def test_openapi_schema_validates_without_warnings(tmp_path):
     call_command("spectacular", "--validate", "--fail-on-warn", "--file", str(tmp_path / "openapi.yaml"))
     assert (tmp_path / "openapi.yaml").stat().st_size > 1000
+
+
+# --- CSV export (FR-RPT-03, AT-FE-CRUD export) ---------------------------------------------
+
+
+def _csv(resp):
+    import csv
+    import io
+
+    assert resp.status_code == 200, resp.content
+    assert resp["Content-Type"].startswith("text/csv")
+    assert resp["Content-Disposition"].startswith('attachment; filename="')
+    body = b"".join(resp.streaming_content).decode("utf-8-sig")
+    return list(csv.DictReader(io.StringIO(body)))
+
+
+@pytest.mark.django_db
+def test_csv_export_is_scoped_and_filtered(make_domain, make_user, client_for):
+    acme, other = make_domain("Acme"), make_domain("Other")
+    Perimeter.objects.create(name="Office", folder=acme, lc_status="in_prod")
+    Perimeter.objects.create(name="Lab", folder=acme, lc_status="undefined")
+    Perimeter.objects.create(name="Secret", folder=other)
+    reader = make_user("reader@example.com")
+    grant(reader, acme, "Reader")
+    client = client_for(reader)
+
+    rows = _csv(client.get("/api/perimeters/export/csv/"))
+    assert sorted(r["name"] for r in rows) == ["Lab", "Office"]  # never the other domain
+    assert rows[0]["folder"] == "Acme"  # refs exported as their label, not a dict
+    assert _csv(client.get("/api/perimeters/export/csv/?search=off"))[0]["name"] == "Office"
+    assert [r["name"] for r in _csv(client.get("/api/perimeters/export/csv/?lc_status=undefined"))] == ["Lab"]
+
+
+@pytest.mark.django_db
+def test_csv_export_neutralises_formulas(admin_client, make_domain):
+    Perimeter.objects.create(name="=HYPERLINK(1)", folder=make_domain("Acme"), description="+1;@x")
+    (row,) = _csv(admin_client.get("/api/perimeters/export/csv/"))
+    assert row["name"] == "'=HYPERLINK(1)" and row["description"] == "'+1;@x"
+
+
+@pytest.mark.django_db
+def test_csv_export_uses_the_callers_serializer(make_domain, make_user, client_for):
+    acme = make_domain("Acme")
+    analyst = make_user("analyst@example.com")
+    grant(analyst, acme, "Analyst")
+    rows = _csv(client_for(analyst).get("/api/users/export/csv/"))
+    assert set(rows[0]) == {"id", "email", "first_name", "last_name"}  # the directory, not admin fields
+    assert "password" not in rows[0]
+
+
+@pytest.mark.django_db
+def test_csv_export_requires_authentication():
+    assert APIClient().get("/api/perimeters/export/csv/").status_code == 401

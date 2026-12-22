@@ -68,6 +68,7 @@
 	"add": "Add",
 	"add_model": "Add {name}",
 	"edit": "Edit",
+	"export_csv": "Export CSV",
 	"action_delete": "Delete",
 	"view": "View",
 	"save": "Save",

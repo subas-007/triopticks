@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import csv
 from collections import Counter
+from collections.abc import Iterator
 from typing import Any, ClassVar, cast
 
 from django.db import models, transaction
 from django.db.models.deletion import Collector
+from django.http import StreamingHttpResponse
+from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -21,6 +27,8 @@ UUID_REGEX = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 CREATE_DENIED = "You do not have permission to create this object in this folder."
 NOT_ACCESSIBLE = "Object not found or not accessible."
 BUILTIN_DELETE_DENIED = "Builtin objects cannot be deleted."
+# Spreadsheet tools read cells starting with these as formulas (OWASP CSV injection).
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 VERB_BY_METHOD = {
     "GET": "view",
@@ -174,6 +182,28 @@ class BaseModelViewSet(viewsets.ModelViewSet):
                 raise PermissionDenied("You do not have permission to move this object to that folder.")
         serializer.save()
 
+    @extend_schema(
+        responses={(200, "text/csv"): OpenApiResponse(OpenApiTypes.STR, description="CSV with a header row")},
+        summary="Export the filtered list as CSV",
+    )
+    @action(detail=False, methods=["get"], url_path="export/csv")
+    def export_csv(self, request: Request) -> StreamingHttpResponse:
+        """FR-RPT-03: the list as CSV, scoped and filtered exactly like the list itself, unpaginated."""
+        queryset = self.filter_queryset(self.get_queryset())
+        serializer_class = self.get_serializer_class()
+        context = self.get_serializer_context()
+        fields = cast(serializers.Serializer, serializer_class(context=context)).fields
+        header = [name for name, field in fields.items() if not field.write_only]
+
+        def rows() -> Iterator[dict[str, Any]]:
+            for obj in queryset.iterator(chunk_size=500):
+                yield serializer_class(obj, context=context).data
+
+        name = f"{self.model._meta.model_name}s-{timezone.localdate().isoformat()}.csv"
+        response = StreamingHttpResponse(csv_rows(header, rows()), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{name}"'
+        return response
+
     @action(detail=True, methods=["get"], url_path="cascade-info")
     def cascade_info(self, request: Request, pk: str | None = None) -> Response:
         """FR-IAM-03: what a delete would remove, by model."""
@@ -187,6 +217,38 @@ class BaseModelViewSet(viewsets.ModelViewSet):
             if model._meta.app_label in {"iam", "core", "global_settings", "library"}:
                 counts[str(model._meta.verbose_name_plural)] += len(instances)
         return Response({"str": str(obj), "objects": dict(sorted(counts.items()))}, status=status.HTTP_200_OK)
+
+
+# --- CSV export (FR-RPT-03) -------------------------------------------------------------
+
+
+class _Echo:
+    """A file-like sink so csv.writer returns each row instead of buffering the whole file."""
+
+    def write(self, value: str) -> str:
+        return value
+
+
+def csv_cell(value: Any) -> str:
+    """One serialized value as text: refs as their label, lists joined, formulas neutralised."""
+    if value is None:
+        text = ""
+    elif isinstance(value, dict):
+        text = str(value.get("str", value.get("id", "")))
+    elif isinstance(value, list):
+        text = "; ".join(csv_cell(item) for item in value)
+    elif isinstance(value, bool):
+        text = "true" if value else "false"
+    else:
+        text = str(value)
+    return "'" + text if text.startswith(FORMULA_PREFIXES) else text
+
+
+def csv_rows(header: list[str], rows: Iterator[dict[str, Any]]) -> Iterator[str]:
+    writer = csv.writer(_Echo())
+    yield "\ufeff" + writer.writerow(header)  # BOM: spreadsheet tools then read UTF-8 correctly
+    for row in rows:
+        yield writer.writerow([csv_cell(row.get(name)) for name in header])
 
 
 def request_user(request: Request) -> User:

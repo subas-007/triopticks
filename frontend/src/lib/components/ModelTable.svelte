@@ -19,6 +19,7 @@
 		filterOptions = {},
 		permissions,
 		canAdd,
+		exportHref,
 		onadd
 	}: {
 		urlModel: UrlModel;
@@ -28,6 +29,8 @@
 		filterOptions?: Record<string, Choice[]>;
 		permissions: Record<string, string[]>;
 		canAdd: boolean;
+		/** The current filtered list as CSV (FR-RPT-03). */
+		exportHref: string;
 		onadd: () => void;
 	} = $props();
 
@@ -117,7 +120,10 @@
 				</select>
 			</div>
 		{/each}
-		<div class="ml-auto">
+		<div class="ml-auto flex items-center gap-2">
+			{#if rows?.count}
+				<a class="btn-secondary" href={exportHref} download>{m.export_csv()}</a>
+			{/if}
 			{#if canAdd}
 				<button type="button" class="btn-primary" onclick={onadd}>
 					{m.add_model({ name: def.singular() })}

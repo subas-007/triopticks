@@ -15,6 +15,7 @@
 		filterOptions={data.filterOptions}
 		permissions={data.user.permissions}
 		canAdd={data.canAdd}
+		exportHref={data.exportHref}
 		onadd={() => (createOpen = true)}
 	/>
 	{#if data.form}
