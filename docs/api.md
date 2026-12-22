@@ -93,7 +93,7 @@ You see and revoke only your own tokens. A PAT carries the rights of its owner. 
 
 Detail responses (`GET /<resource>/<id>/`) include `"permissions": {"change": bool, "delete": bool}` for the caller.
 
-## 3. Resources (Phase 1)
+## 3. Resources (Phase 1: platform)
 
 | Resource | Path | Notes |
 |---|---|---|
@@ -109,6 +109,50 @@ Detail responses (`GET /<resource>/<id>/`) include `"permissions": {"change": bo
 | Feature flags | `/api/settings/feature-flags/` | Same shape as global settings |
 | Audit log | `/api/audit-log/` | Needs `view_logentry`. Filters: `actor`, `model`, `date_from`, `date_to` |
 | Health / build | `/api/health/` (public), `/api/build/` | |
+
+## 3a. Resources (Phase 2: libraries and compliance)
+
+| Resource | Path | Notes |
+|---|---|---|
+| Stored libraries | `/api/stored-libraries/` | Administrators. `POST upload/` (multipart `file`, YAML), `POST /<id>/import/` (dependencies load first), `GET /<id>/content/`. A refused file returns `400 {"errors": [...]}` listing every problem |
+| Loaded libraries | `/api/loaded-libraries/` | `DELETE` unloads; refused with the users listed while an audit or another library uses it |
+| Frameworks | `/api/frameworks/` | `GET /<id>/tree/` returns the requirement tree in file order |
+| Requirement nodes, reference controls, threats, risk matrices | `/api/requirement-nodes/`, `/api/reference-controls/`, `/api/threats/`, `/api/risk-matrices/` | Library objects are read-only. Local reference controls and threats live in a domain |
+| Audits | `/api/compliance-assessments/` | Creating one generates a requirement assessment per requirement (implementation groups and a baseline audit are honoured). `GET /<id>/tree/`, `GET /<id>/metrics/`, `POST /<id>/lock/`, `/unlock/`, `GET /<id>/export/csv/` |
+| Requirement assessments | `/api/requirement-assessments/` | Created only by their audit (`POST` to the list is 405). `POST /<id>/create-applied-control/` (gap → control), `POST /<id>/upload-evidence/` (multipart `name`, `attachment`) |
+| Assignments | `/api/requirement-assignments/` | See 3a.2 |
+| Applied controls | `/api/applied-controls/` | `GET todo/` (overdue and due in the next 30 days), `POST /<id>/duplicate/`. Detail carries `is_overdue` |
+| Evidences | `/api/evidences/` | Metadata. Each file is a revision |
+| Evidence revisions | `/api/evidence-revisions/` | `POST` multipart with `evidence` and `attachment`. `GET /<id>/attachment/` downloads the file |
+
+Every write on a requirement assessment, and on anything under an audit, is refused with `403 {"detail": "Audit is locked."}` while its audit is locked.
+
+### 3a.1 Files (FR-EVD-02…05)
+
+- The type is read from the file's content, not its name or the `Content-Type` the client sent. HTML, SVG and XHTML are always refused, and so is a file whose first bytes look like HTML. The size limit is `ATTACHMENT_MAX_SIZE_MB`.
+- Refusals are field errors: `400 {"attachment": ["This kind of file is not accepted (text/html)."]}`.
+- Files are stored outside any served folder. The only way to read one is `GET /api/evidence-revisions/<id>/attachment/`, which needs view rights on the evidence and answers with `Content-Disposition: attachment` (PNG, JPEG, GIF and WebP can be shown in place with `?inline=1`), `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+
+### 3a.2 Assignments (FR-ASG-01…10)
+
+An assignment gives one or more users a set of requirement assessments from one audit.
+
+| Action | Path | From → to | Who | Also refused when |
+|---|---|---|---|---|
+| start | `POST /<id>/start/` | draft → in_progress | holder | no assignees or no requirements (400) |
+| submit | `POST /<id>/submit/` | in_progress, changes_requested → submitted | an assignee | a requirement still has no result: 400 listing their `ref_id`s |
+| request changes | `POST /<id>/request-changes/` with `{"notes": "…"}` | submitted → changes_requested | holder | empty notes (400) |
+| close | `POST /<id>/close/` | submitted → closed | holder | |
+| reopen | `POST /<id>/reopen/` | closed → submitted | holder | a requirement is now in another open assignment (400) |
+| reopen for editing | `POST /<id>/reopen-for-editing/` | in_progress, submitted, changes_requested, closed → draft | holder | as for reopen, from closed |
+
+*Holder* means `transition_requirementassignment` on the audit's domain (administrators, domain managers and analysts).
+
+- A transition that the current state does not allow returns `409 {"detail": "Invalid transition from <a> to <b>."}`.
+- A requirement can be in only one open (not closed) assignment at a time: `400 {"requirement_assessments": ["Already in an open assignment: GOV-1."]}`.
+- An assignment can be changed or deleted only in `draft` (otherwise 409).
+- `GET /<id>/events/` is the history; `GET mine/` lists the caller's assignments, those needing work first (changes requested, then in progress, submitted, closed). The detail response carries `actions`, the transitions the caller may run now.
+- **Assignees** see an assignment once it is started. While it is `in_progress` or `changes_requested` they may change only `result`, `score`, `observation`, `status`, `evidences` and `applied_controls` on its requirements (other fields: 403), upload evidence to them, and add revisions to evidence linked to them. Outside those states they can read but not write.
 
 ## 4. List conventions (FR-PLT-06…08)
 

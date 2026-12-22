@@ -76,6 +76,8 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 | 2.9 | **Done 2026-12-22** (assignees see an assignment once started; reopening a closed one is refused if it would overlap; analysts see a banner, assignees a field-limited form; login and "/" send auditees to My assignments; E2E-2 runs at Gate G2): Assignments: model, overlap, state machine, events, auditee gate, My assignments, assignments page | FR-ASG-01…10 | AT-WF-*, E2E-2 |
 | 2.10 | **Done 2026-12-22** (one row per assessable requirement the caller may view, with its section, links and review flag; formulas neutralised; Export CSV on the audit page): Audit CSV export | FR-CMP-11 | AT-CMP-EXPORT |
 
+**Gate G2 passed 2026-12-22** (see CHANGELOG).
+
 ### Phase 3 — Assets, risk, analytics (S6–S7)
 | WBS | Slice | Key requirements | Tests |
 |---|---|---|---|

@@ -1,5 +1,78 @@
 # Changelog
 
+## Phase 2 — Libraries and compliance — 2026-12-22
+
+Branch `phase-1-foundation`: 9577733 (2.1), 669212d (2.2), bf6f8de (2.3), 5278d25 (2.4), 4e59ba1 (2.5), df6fe42 (2.6, 2.7), 8246de6 (2.8), dd94299 (2.9), 9d06500 (2.10), 5ecce04 (E2E), and this report.
+
+**Done**
+- 2.1 Libraries: a JSON Schema for library files; upload, version rules (a duplicate or lower version is refused), import in one transaction with dependencies first, unload, and read-only library objects. YAML tags and aliases are refused without being run. Each refusal lists every problem it found.
+- 2.2 The demo library *Demo Security Baseline* (16 requirements) is bundled and registered after every migrate. Catalog screens cover libraries, frameworks with their requirement tree, reference controls, threats and risk matrices.
+- 2.3 Audits: creating one generates a requirement assessment for every requirement, honouring implementation groups. A baseline audit copies results, observations, linked controls and evidences.
+- 2.4 Requirement assessments: validation, the metrics service, the done rule, lock/unlock (`403 Audit is locked.`), and the tree and metrics endpoints.
+- 2.5 Audit list, audit page (metrics, requirement tree with result and status, lock), and the requirement page: a result segmented control, status, score, observation and reviewer flag; Ctrl/Cmd+S saves; unsaved changes are guarded.
+- 2.6 Applied controls: prefill from a reference control, quadrant, overdue flag (`core.clock`, ADR-0006), a to-do endpoint, duplicate. The list flags an ETA once it has passed.
+- 2.7 Gap → control: a (partially) non-compliant requirement offers "Create control from gap", which creates and links the control in one step.
+- 2.8 Evidence and revisions. The type comes from the file's content (libmagic, with a fallback for ODF zips). HTML, SVG and HTML-looking content are refused. Files live under `ATTACHMENT_ROOT`, are never served by URL, and download through the API with `attachment`, `nosniff` and a sandbox CSP. Upload works from the requirement page.
+- 2.9 Assignments: model, overlap rule, state machine with events, auditee gate, *My assignments*, and the audit's assignments page. See [`api.md` §3a.2](api.md).
+- 2.10 Audit CSV export: one row per assessable requirement the caller may view, with section, links and review flag. Formulas are neutralised.
+- [`docs/api.md`](api.md) §3a covers the Phase 2 resources, files and the assignment workflow.
+
+**Decided without asking (the PO asked for Phases 2 and 3 to run without questions; please review)**
+1. All new models live in `core`, one module per subject (`controls.py`, `evidence.py`, `assignments.py`, …), per Spec §4.2.
+2. Requirement assessments are created only by their audit: `POST /api/requirement-assessments/` is 405.
+3. Auditees reach evidence through their assignment: `POST requirement-assessments/<id>/upload-evidence/` creates the evidence and its first revision in the audit's domain. Auditees may also add revisions to evidence linked to their assigned requirements.
+4. Assignees don't see an assignment while it is a draft; they see it once started.
+5. Reopening a closed assignment is refused when one of its requirements is now in another open assignment, so the one-open-assignment rule always holds.
+6. Assignees edit only result, score, observation, status, evidences and controls. The review fields are hidden from them, and the API refuses them with a 403 that names the allowed fields.
+7. *My assignments* is in everyone's sidebar. Users whose only role is Auditee land on it after login and from `/`.
+8. "Open" on an assignment goes to the audit page, which shows an auditee only their assigned requirements (the tree is pruned).
+9. Drafts are created and deleted in the UI but not edited there. The API supports `PATCH` on a draft.
+10. Shared pieces: `GapControlModal` (reused by risk scenarios in 3.4), `AssignmentCard`, `AssignmentStatusBadge`, `ConfirmModal`, `ResultBadge`, `SegmentedControl`, `AuditMetrics`, and `lib/utils/tree.ts`.
+11. The registry gained `ColumnDef.danger`, `FieldDef.path` (JSON members), `ModelDef.duplicate` and `ModelDef.related`, plus static choices (quadrant).
+12. Creating a control from a gap, or uploading evidence, no longer reloads the requirement page, so an unsaved result survives. E2E-3 found this.
+13. Audit export columns: `ref_id, name, section, selected, result, status, score, observation, applied_controls, evidences, review_state, review_observation, updated_at`.
+
+**Not done**
+- E2E flows 1, 4 and 5, and the axe a11y run, belong to Phase 3 (Gate G3).
+- CI hasn't been confirmed on GitHub from this machine (no `gh`). The new `e2e` job was run locally against the same compose stack (below).
+
+**Known open items** (from the second UI check; two fix rounds is the limit)
+1. On the assignments page, the requirements group's error and hint sit above the checkbox list, not below it. This is on purpose, so the error stays in view above a long list.
+2. The requirements fieldset adds `gap-2` on top of its children's own margins, so that spacing is doubled.
+3. A revision cell may wrap onto several lines in the evidence revision list. Kept, because a long file name is the information.
+
+**Test results (local, 2026-12-22)**
+```
+backend$ uv run ruff check . && uv run ruff format --check .
+All checks passed!
+68 files already formatted
+backend$ uv run mypy .
+Success: no issues found in 49 source files
+backend$ makemigrations --check, spectacular --validate --fail-on-warn   -> clean
+backend$ pytest --cov            (Linux image, libmagic present)
+354 passed
+TOTAL 3566 stmts, 135 missed, 96%
+core/assignments.py 100%  core/controls.py 100%  core/compliance.py 99%  iam/rbac.py 92%  core/files.py 92%
+frontend$ pnpm run check   -> 0 ERRORS 0 WARNINGS
+frontend$ pnpm run lint    -> clean
+frontend$ pnpm exec vitest run
+Test Files 8 passed (8)   Tests 101 passed (101)
+frontend$ pnpm run test:e2e  (against the compose stack at https://localhost:8443)
+3 passed (flows 2, 3, 6), 3 runs in a row
+```
+
+**Gate G2** (docs/07 §2)
+
+| # | Check | Result |
+|---|---|---|
+| G2.1 | E2E flow 2: audit → assign → submit (a gap refused) → request changes → resubmit → close | `e2e/flow2-assignments.spec.ts` green, 3 runs in a row |
+| G2.2 | E2E flow 3 without the dashboard: gap → control, overdue | `e2e/flow3-gap-control.spec.ts` green |
+| G2.3 | E2E flow 6: evidence upload, download (same bytes), HTML-as-PDF refused | `e2e/flow6-evidence.spec.ts` green |
+| G2.4 | Every invalid transition → 409, every unauthorised edit → 403/404 | `core/tests/test_assignments.py`: the full 30-cell transition matrix, actor gates, the auditee gate by state, field limits and lock; `iam/tests/test_access_oracle.py` with 30 assignment worlds |
+| G2.5 | Library suite: load, schema reject, duplicate, missing dependency, unload in use, read-only | `library/tests/test_library.py` (22 tests), `core/tests/test_compliance.py::test_unload_blocked_while_an_audit_uses_the_framework` |
+
+All five pass. **Gate G2 is passed; Phase 3 starts.**
+
 ## Phase 1 — Foundation — 2026-12-22
 
 Branch `phase-1-foundation`: 54690e3 (backend), c2020be (ops), 1edeed7 (OQ-21/22), 27099b2 (frontend), c52e2f9 (UI-check fixes, frontend image, Caddy), b25bdb6 (CSV export, `docs/api.md`), 4c3bfef (Makefile).
