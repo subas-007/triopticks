@@ -1,4 +1,4 @@
-"""Triopticks settings. Everything environment-driven (Spec §15.2)."""
+"""Trioptix settings. Everything environment-driven (Spec §15.2)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from config.logging import build_logging
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-PRODUCT_NAME = "Triopticks"  # single constant (Spec §2.4, OQ-01)
+PRODUCT_NAME = "Trioptix"  # single constant (Spec §2.4, OQ-01)
 VERSION = env_str("BUILD_VERSION", "0.1.0-dev")
 BUILD_COMMIT = env_str("BUILD_COMMIT", "unknown")
 
@@ -138,7 +138,7 @@ if DEBUG:
     _RENDERERS.append("rest_framework.renderers.BrowsableAPIRenderer")
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["iam.authentication.TrioptickTokenAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["iam.authentication.TrioptixTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.DefaultPagination",
     "DEFAULT_FILTER_BACKENDS": [

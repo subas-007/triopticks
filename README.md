@@ -1,4 +1,4 @@
-# Triopticks
+# Trioptix
 
 Self-hosted, API-first governance, risk and compliance (GRC) platform: domains and roles, framework
 libraries, audits with assignments and evidence, applied controls, assets, risk assessments with

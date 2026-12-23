@@ -1,8 +1,8 @@
-# Triopticks GRC Platform — Engineering Artifact Pack (pre-development)
+# Trioptix GRC Platform — Engineering Artifact Pack (pre-development)
 
 | Item | Value |
 |---|---|
-| Product | Self-hosted, API-first GRC platform named **Triopticks** (confirmed, OQ-01 resolved) |
+| Product | Self-hosted, API-first GRC platform named **Trioptix** (confirmed, OQ-01 resolved) |
 | Source of truth | `# Complete Build Specification Self.txt` (the "Spec"), sections cited as **§n.n** |
 | Pack version | 0.1 (baseline for R1) |
 | Date | 2026-12-21 |

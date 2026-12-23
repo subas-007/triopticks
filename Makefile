@@ -1,4 +1,4 @@
-# Triopticks developer commands (Spec §15.1). Run from the repository root.
+# Trioptix developer commands (Spec §15.1). Run from the repository root.
 SHELL := /bin/sh
 COMPOSE := COMPOSE_BAKE=false docker compose
 DEV_ENV := DJANGO_DEBUG=True DB_HOST=localhost DB_PORT=5432

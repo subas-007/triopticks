@@ -1,4 +1,4 @@
-# Demo Security Baseline — synthetic library for Triopticks R1 (Spec Appendix B, extended per OQ-11).
+# Demo Security Baseline — synthetic library for Trioptix R1 (Spec Appendix B, extended per OQ-11).
 # DRAFT for product-owner review (Phase 0 task 0.4). Synthetic content, CC0 1.0. Not a real standard.
 # Appendix B objects are kept verbatim; everything else is new synthetic content in the same style.
 # Targets: 4 sections, 16 assessable requirements, 10 reference controls, 6 threats, 1 5x5 matrix.

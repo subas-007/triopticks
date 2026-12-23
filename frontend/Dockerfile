@@ -1,4 +1,4 @@
-# Triopticks frontend — SvelteKit 3 on adapter-node (Spec §15). Versions: ADR-0001.
+# Trioptix frontend — SvelteKit 3 on adapter-node (Spec §15). Versions: ADR-0001.
 FROM node:26-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 # Node 26 ships no corepack: pnpm is pinned to package.json's packageManager.

@@ -1,4 +1,4 @@
-# Triopticks CI skeleton (Phase 0, WBS 0.5). Order follows Spec §14 / plan 08 §5.
+# Trioptix CI skeleton (Phase 0, WBS 0.5). Order follows Spec §14 / plan 08 §5.
 # Backend and frontend jobs switch on automatically once their manifests exist (S1).
 # Versions: docs/decisions/0001-stack-versions.md.
 name: ci
@@ -136,7 +136,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: build images
-        run: docker build -t triopticks-backend backend && docker build -t triopticks-frontend frontend
+        run: docker build -t trioptix-backend backend && docker build -t trioptix-frontend frontend
 
   # Spec §14: E2E flows 1-6 and the a11y suite against the compose stack, demo data on, test clock on.
   e2e:

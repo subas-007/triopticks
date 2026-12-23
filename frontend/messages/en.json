@@ -1,6 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"product_name": "Triopticks",
+	"product_name": "Trioptix",
 	"skip_to_content": "Skip to content",
 	"nav_main": "Main navigation",
 	"nav_breadcrumb": "Breadcrumb",
@@ -32,7 +32,7 @@
 	"too_many_attempts": "Too many failed attempts. Try again in a few minutes.",
 	"first_run_link": "No administrator yet? Set up this instance",
 	"server_unreachable": "The server could not be reached. Try again.",
-	"first_run_title": "Set up Triopticks",
+	"first_run_title": "Set up Trioptix",
 	"first_run_step": "Step {current} of {total}",
 	"first_run_admin": "Create the administrator",
 	"first_run_admin_hint": "This account can do everything. You can add other people afterwards.",

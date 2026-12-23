@@ -1,4 +1,4 @@
-# Triopticks API: authentication, conventions and errors
+# Trioptix API: authentication, conventions and errors
 
 The API serves everything the web app shows. Anything the UI can do can be scripted against it.
 

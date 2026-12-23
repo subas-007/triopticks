@@ -13,7 +13,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-OFFSET_KEY = "triopticks:clock:offset_days"
+OFFSET_KEY = "trioptix:clock:offset_days"
 
 
 def offset_days() -> int:

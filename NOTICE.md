@@ -1,6 +1,6 @@
 # NOTICE
 
-Triopticks is an original implementation. Its behaviour follows the project's build specification;
+Trioptix is an original implementation. Its behaviour follows the project's build specification;
 **no source code was copied or adapted from another GRC product** (Spec §2). If that ever changes,
 each copied file, its origin and its copyright notice are recorded here, and the licence terms of
 the origin apply (for AGPL-3.0 code: the whole application is distributed under AGPL-3.0 and its
@@ -37,5 +37,5 @@ check them with a licence scanner before a commercial release.
 
 ## Project licence
 
-The licence of Triopticks itself is chosen by its owner and is not yet set: until a `LICENSE` file
+The licence of Trioptix itself is chosen by its owner and is not yet set: until a `LICENSE` file
 is added, all rights are reserved. Tracked in `docs/11-Risks-and-Open-Questions.md`.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://triopticks.local/schema/library.schema.json",
-  "title": "Triopticks library file (Spec §6.4)",
+  "$id": "https://trioptix.local/schema/library.schema.json",
+  "title": "Trioptix library file (Spec §6.4)",
   "type": "object",
   "additionalProperties": false,
   "required": [

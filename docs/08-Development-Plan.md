@@ -11,7 +11,7 @@
 
 ```mermaid
 gantt
-  title Triopticks R1 plan (proposed, 2-week sprints)
+  title Trioptix R1 plan (proposed, 2-week sprints)
   dateFormat  YYYY-MM-DD
   axisFormat  %d %b
   section Phase 0 Readiness
@@ -41,7 +41,7 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 ### Phase 0 — Readiness (before any code)
 | WBS | Task | Output |
 |---|---|---|
-| 0.1 | Resolve blocking open questions OQ-01 (name), OQ-03 (auditee scoping), OQ-04 (lock status code) | **Done 2026-12-21**: Triopticks; assignment-only (ADR-0004); 403 |
+| 0.1 | Resolve blocking open questions OQ-01 (name), OQ-03 (auditee scoping), OQ-04 (lock status code) | **Done 2026-12-21**: Triopticks (renamed Trioptix 2026-12-23, to match the logo); assignment-only (ADR-0004); 403 |
 | 0.2 | Verify every stack version against registries (Python, Django, DRF, SvelteKit, Svelte, Tailwind, Postgres…) | **Done 2026-12-21**: [ADR-0001](decisions/0001-stack-versions.md) |
 | 0.3 | Confirm the workspace is a new repo, not the source repo (§18.1) | **Done 2026-12-21**: [CHANGELOG](CHANGELOG.md) Phase 0 checklist |
 | 0.4 | Author the remaining 13 synthetic requirements + 8 reference controls + 5 threats for the demo library | **Drafted 2026-12-21**: `backend/library/demo/demo-security-baseline.yaml` (PO review pending) |

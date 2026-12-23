@@ -1,5 +1,18 @@
 # Changelog
 
+## Product name follows the logo — 2026-12-23
+
+**Done**
+- The product owner kept the TRIOPTIX logo and renamed the product to match it. The product is now **Trioptix** (OQ-01 updated).
+- What changed:
+  - the screens' name (page titles, the logo's screen-reader name, *Set up Trioptix*);
+  - the API's `/api/build/` product and the OpenAPI title (`settings.PRODUCT_NAME`);
+  - the docs;
+  - and the internal names: package names `trioptix-backend` and `trioptix-frontend`, CI image tags, the token class `TrioptixTokenAuthentication`, the clock cache key, and the library schema `$id`.
+- Not changed:
+  - the GitHub repository `subas-007/triopticks` and the local folder; renaming them is the owner's choice;
+  - [docs/uat/uat-log.md](uat/uat-log.md), the record of the dry run before the rename, until `make uat` runs again.
+
 ## Acceptance dry run (WBS 4.1–4.3) — 2026-12-23
 
 **Done**
@@ -20,7 +33,7 @@
 
 **UI check:** done by the author, against the shared pieces each change reuses (list footer select, toolbar filters, empty state, error page, related table). A separate agent did not check it.
 
-**Open:** the product name: the logo reads TRIOPTIX, the product is Triopticks. LICENSE (OQ-24). A run on a clean host. The persona run and sign-off.
+**Open:** LICENSE (OQ-24). A run on a clean host. The persona run and sign-off.
 
 ## After Gate G3 — product owner review items — 2026-12-23
 

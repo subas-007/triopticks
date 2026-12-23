@@ -32,7 +32,7 @@ test('UAT-UI-01 Role-aware sidebar', async ({ page }) => {
 	expect(seen.reader).not.toContain('Users');
 	expect(seen.reader).not.toContain('User groups');
 	expect(seen.reader).not.toContain('Users & groups');
-	const auditeeWork = seen.auditee.filter((t) => !['Settings', 'Help & docs', 'Triopticks'].includes(t));
+	const auditeeWork = seen.auditee.filter((t) => !['Settings', 'Help & docs', 'Trioptix'].includes(t));
 	expect(auditeeWork).toEqual(['My assignments']);
 	for (const who of Object.keys(seen)) evidence(`${who}: ${seen[who].join(' · ')}`);
 });

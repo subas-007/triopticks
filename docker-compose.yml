@@ -1,4 +1,4 @@
-# Triopticks — single host (Spec §15.3). Only Caddy publishes a port, on 127.0.0.1 (§8.10).
+# Trioptix — single host (Spec §15.3). Only Caddy publishes a port, on 127.0.0.1 (§8.10).
 x-hardened: &hardened
   read_only: true
   cap_drop: [ALL]

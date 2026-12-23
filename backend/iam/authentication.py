@@ -20,7 +20,7 @@ def _pat_of(auth_token: Any) -> Any:
         return None
 
 
-class TrioptickTokenAuthentication(TokenAuthentication):
+class TrioptixTokenAuthentication(TokenAuthentication):
     """Session tokens auto-refresh up to AUTO_REFRESH_MAX_TTL; PATs never refresh."""
 
     def renew_token(self, auth_token: Any) -> None:
@@ -49,7 +49,7 @@ def _set_audit_actor(user: Any) -> None:
 
 
 class TokenAuthScheme(OpenApiAuthenticationExtension):  # type: ignore[no-untyped-call]
-    target_class = "iam.authentication.TrioptickTokenAuthentication"
+    target_class = "iam.authentication.TrioptixTokenAuthentication"
     name = "tokenAuth"
 
     def get_security_definition(self, auto_schema: Any) -> dict[str, str]:

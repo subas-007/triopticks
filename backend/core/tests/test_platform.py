@@ -57,7 +57,7 @@ def test_health_is_public_and_checks_db():
 @pytest.mark.django_db
 def test_build_info(admin_client):
     body = admin_client.get("/api/build/").json()
-    assert body["product"] == "Triopticks" and {"version", "commit"} <= set(body)
+    assert body["product"] == "Trioptix" and {"version", "commit"} <= set(body)
 
 
 @pytest.mark.django_db

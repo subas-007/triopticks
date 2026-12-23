@@ -1,4 +1,4 @@
-/* Triopticks theme — docs/12 "Clear Blue" (P1) with its dark counterpart (P2).
+/* Trioptix theme — docs/12 "Clear Blue" (P1) with its dark counterpart (P2).
    Every colour a component uses is one of these tokens; the dark scheme only re-points them,
    so components never need a `dark:` variant. Spacing is Tailwind's 4 px base. */
 @import 'tailwindcss';
