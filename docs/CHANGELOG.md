@@ -10,7 +10,8 @@
   - the docs;
   - and the internal names: package names `trioptix-backend` and `trioptix-frontend`, CI image tags, the token class `TrioptixTokenAuthentication`, the clock cache key, and the library schema `$id`.
 - Not changed:
-  - the GitHub repository `subas-007/triopticks` and the local folder; renaming them is the owner's choice.
+  - the local folder.
+- The repository now lives at `github.com/subas-007/trioptix` (all branches pushed 2026-12-23); the README clones from there. The old `subas-007/triopticks` is left as it was.
 - Checks after the rename: backend 531 tests, ruff, mypy; frontend svelte-check, prettier, 144 unit tests. The UAT dry run on a fresh stack of 0b73b19 gave 130 pass, 0 fail and 2 manual; [docs/uat/uat-log.md](uat/uat-log.md) is regenerated and shows `"product":"Trioptix"`.
 
 ## Acceptance dry run (WBS 4.1–4.3) — 2026-12-23
@@ -294,7 +295,7 @@ frontend$ pnpm run build && pnpm audit   -> built; no known vulnerabilities
 **0.3 checklist (§18.1): new repo, not the source repo**
 | Check | Result |
 |---|---|
-| Repo root | `c:\Users\onlys\triopticks`, remote `github.com/subas-007/triopticks.git` |
+| Repo root | `c:\Users\onlys\triopticks`, remote `github.com/subas-007/trioptix.git` (was `subas-007/triopticks`) |
 | Not `ciso-assistant-community` | Pass: different name and remote, and the only history is this pack |
 | No `enterprise/` directory | Pass: `find . -name enterprise` returns nothing |
 | No source branding | Pass: `grep -rli "ciso-assistant\|intuitem"` returns no files |

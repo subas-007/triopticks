@@ -14,7 +14,7 @@ To run it you need only Docker with Compose v2 and `make`. For development you a
 with [uv](https://docs.astral.sh/uv/) and Node 24+ with pnpm.
 
 ```sh
-git clone https://github.com/subas-007/triopticks.git && cd triopticks
+git clone https://github.com/subas-007/trioptix.git && cd trioptix
 make up     # creates .env with random secrets, then PostgreSQL, API, web app and Caddy on https://localhost:8443
 ```
 
