@@ -10,8 +10,8 @@
   - the docs;
   - and the internal names: package names `trioptix-backend` and `trioptix-frontend`, CI image tags, the token class `TrioptixTokenAuthentication`, the clock cache key, and the library schema `$id`.
 - Not changed:
-  - the GitHub repository `subas-007/triopticks` and the local folder; renaming them is the owner's choice;
-  - [docs/uat/uat-log.md](uat/uat-log.md), the record of the dry run before the rename, until `make uat` runs again.
+  - the GitHub repository `subas-007/triopticks` and the local folder; renaming them is the owner's choice.
+- Checks after the rename: backend 531 tests, ruff, mypy; frontend svelte-check, prettier, 144 unit tests. The UAT dry run on a fresh stack of 0b73b19 gave 130 pass, 0 fail and 2 manual; [docs/uat/uat-log.md](uat/uat-log.md) is regenerated and shows `"product":"Trioptix"`.
 
 ## Acceptance dry run (WBS 4.1–4.3) — 2026-12-23
 
