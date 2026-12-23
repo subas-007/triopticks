@@ -120,6 +120,7 @@ class NotesSerializer(serializers.Serializer):
 
 
 class RequirementAssignmentViewSet(BaseModelViewSet):
+    feature_flag = "compliance"
     model = RequirementAssignment
     serializer_class = AssignmentSerializer
     filterset_fields: ClassVar = ["folder", "compliance_assessment", "status", "assignees"]

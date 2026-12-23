@@ -121,6 +121,7 @@ class AssetFilter(django_filters.FilterSet):
 
 
 class AssetViewSet(BaseModelViewSet):
+    feature_flag = "assets"
     model = Asset
     serializer_class = AssetSerializer
     filterset_class = AssetFilter

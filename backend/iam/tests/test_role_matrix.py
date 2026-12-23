@@ -276,6 +276,10 @@ def test_role_matrix(role, model, scope, world, make_user, client_for):
     # Out-of-scope subdomain create is special for folders: creating a domain needs add_folder on the
     # parent; nobody but admins has add_folder (OQ-15), so in-scope create is 403 for every domain role.
     expected_create = _expected(role, model, "create", scope)
+    # LG-06 order (UAT-RBAC-05): when the payload names the folder, the create gate answers first,
+    # 403 for a folder out of scope. A folder derived from an out-of-scope parent stays a link 400.
+    if expected_create == 400 and "folder" in case["create"]:
+        expected_create = 403
     resp = client.post(case["list"], case["create"], format="json")
     assert resp.status_code == expected_create, (role, model, scope, "create", resp.content)
 

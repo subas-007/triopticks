@@ -13,6 +13,11 @@ export interface NavItem {
 	model?: string;
 	/** Shown to auditees too (footer items). */
 	everyone?: boolean;
+	/** A second right the item needs: every role may view the user directory (for pickers, ADR-0008),
+	 * but only people who can see groups get the user administration (UAT-UI-01). */
+	also?: string;
+	/** The module's feature flag (FR-PLT-04): hidden while it is off. */
+	flag?: string;
 	children?: NavItem[];
 }
 
@@ -31,7 +36,7 @@ export const NAV: NavGroup[] = [
 		items: [
 			{ href: '/analytics', label: () => m.nav_dashboard() },
 			// FR-ASG-10: everyone may be an assignee; auditees see only this (Spec §11.1).
-			{ href: '/my-assignments', label: () => m.nav_my_assignments(), everyone: true }
+			{ href: '/my-assignments', label: () => m.nav_my_assignments(), everyone: true, flag: 'compliance' }
 		]
 	},
 	{
@@ -41,14 +46,16 @@ export const NAV: NavGroup[] = [
 			{
 				href: '/compliance-assessments',
 				label: () => m.model_complianceassessment_plural(),
-				model: 'complianceassessment'
+				model: 'complianceassessment',
+				flag: 'compliance'
 			},
 			{
 				href: '/requirement-assignments',
 				label: () => m.model_requirementassignment_plural(),
-				model: 'requirementassignment'
+				model: 'requirementassignment',
+				flag: 'compliance'
 			},
-			{ href: '/evidences', label: () => m.model_evidence_plural(), model: 'evidence' }
+			{ href: '/evidences', label: () => m.model_evidence_plural(), model: 'evidence', flag: 'evidence' }
 		]
 	},
 	{
@@ -58,13 +65,20 @@ export const NAV: NavGroup[] = [
 			{
 				href: '/risk-assessments',
 				label: () => m.model_riskassessment_plural(),
-				model: 'riskassessment'
+				model: 'riskassessment',
+				flag: 'risk'
 			},
-			{ href: '/risk-scenarios', label: () => m.model_riskscenario_plural(), model: 'riskscenario' },
+			{
+				href: '/risk-scenarios',
+				label: () => m.model_riskscenario_plural(),
+				model: 'riskscenario',
+				flag: 'risk'
+			},
 			{
 				href: '/vulnerabilities',
 				label: () => m.model_vulnerability_plural(),
-				model: 'vulnerability'
+				model: 'vulnerability',
+				flag: 'vulnerabilities'
 			}
 		]
 	},
@@ -77,7 +91,7 @@ export const NAV: NavGroup[] = [
 				label: () => m.model_appliedcontrol_plural(),
 				model: 'appliedcontrol'
 			},
-			{ href: '/assets', label: () => m.model_asset_plural(), model: 'asset' }
+			{ href: '/assets', label: () => m.model_asset_plural(), model: 'asset', flag: 'assets' }
 		]
 	},
 	{
@@ -106,7 +120,7 @@ export const NAV: NavGroup[] = [
 				href: '/users',
 				label: () => m.nav_users_groups(),
 				children: [
-					{ href: '/users', label: () => m.nav_users(), model: 'user' },
+					{ href: '/users', label: () => m.nav_users(), model: 'user', also: 'view_usergroup' },
 					{ href: '/user-groups', label: () => m.nav_user_groups(), model: 'usergroup' }
 				]
 			},
@@ -132,29 +146,40 @@ export function isAuditeeOnly(user: Pick<CurrentUser, 'roles'>): boolean {
 	return user.roles.length === 1 && user.roles[0] === 'Auditee';
 }
 
-function itemVisible(item: NavItem, user: Pick<CurrentUser, 'roles' | 'permissions'>): boolean {
+/** Feature flags as the API returns them; a flag missing here counts as on. */
+export type Flags = Record<string, boolean>;
+
+function itemVisible(item: NavItem, user: Pick<CurrentUser, 'roles' | 'permissions'>, flags: Flags): boolean {
+	if (item.flag && flags[item.flag] === false) return false;
 	if (item.everyone) return true;
 	if (isAuditeeOnly(user)) return false;
+	if (item.also && !holdsAnywhere(user.permissions, item.also)) return false;
 	return item.model ? holdsAnywhere(user.permissions, `view_${item.model}`) : true;
 }
 
 /** SHOW(item) per LG-23. A parent shows while any child shows; it then links to its first visible child. */
-export function visibleItems(items: NavItem[], user: Pick<CurrentUser, 'roles' | 'permissions'>): NavItem[] {
+export function visibleItems(
+	items: NavItem[],
+	user: Pick<CurrentUser, 'roles' | 'permissions'>,
+	flags: Flags = {}
+): NavItem[] {
 	const out: NavItem[] = [];
 	for (const item of items) {
 		if (item.children) {
-			const children = visibleItems(item.children, user);
+			const children = visibleItems(item.children, user, flags);
 			const first = children[0];
 			if (first) out.push({ ...item, href: first.href, children });
-		} else if (itemVisible(item, user)) {
+		} else if (itemVisible(item, user, flags)) {
 			out.push(item);
 		}
 	}
 	return out;
 }
 
-export function visibleNav(user: Pick<CurrentUser, 'roles' | 'permissions'>): NavGroup[] {
-	return NAV.map((g) => ({ ...g, items: visibleItems(g.items, user) })).filter((g) => g.items.length > 0);
+export function visibleNav(user: Pick<CurrentUser, 'roles' | 'permissions'>, flags: Flags = {}): NavGroup[] {
+	return NAV.map((g) => ({ ...g, items: visibleItems(g.items, user, flags) })).filter(
+		(g) => g.items.length > 0
+	);
 }
 
 export function visibleFooter(user: Pick<CurrentUser, 'roles' | 'permissions'>): NavItem[] {

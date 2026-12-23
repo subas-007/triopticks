@@ -42,6 +42,8 @@
 	const def = $derived(getModel(urlModel)!);
 	const params = $derived(page.url.searchParams);
 	const limit = $derived(Number(params.get('limit') ?? 50) || 50);
+	/** Page sizes offered (UAT-UI-06); a size set in the URL is kept in the list. */
+	const PAGE_SIZES = $derived([...new Set([25, 50, 100, 200, limit])].sort((a, b) => a - b));
 	const offset = $derived(Number(params.get('offset') ?? 0) || 0);
 	const ordering = $derived(params.get('ordering') ?? def.defaultOrdering ?? '');
 	const activeFilters = $derived(
@@ -62,6 +64,12 @@
 		}
 		if (!('offset' in changes)) url.searchParams.delete('offset');
 		void goto(url, { reset: false, replace: 'search' in changes });
+	}
+
+	/** Back to the whole list: every filter and the search (the empty state's way out, NFR-UX-01). */
+	function clearAll() {
+		search = '';
+		navigate({ ...Object.fromEntries(def.filters.map((x) => [x.field, null])), search: null });
 	}
 
 	function onSearch() {
@@ -185,7 +193,11 @@
 		<LoadingSkeleton />
 	{:else if rows.results.length === 0}
 		{#if params.get('search') || activeFilters.length}
-			<EmptyState title={m.empty_title({ name: def.plural().toLowerCase() })} body={m.empty_filtered()} />
+			<EmptyState title={m.empty_title({ name: def.plural().toLowerCase() })} body={m.empty_filtered()}>
+				{#snippet action()}
+					<button type="button" class="btn-secondary" onclick={clearAll}>{m.clear_filters()}</button>
+				{/snippet}
+			</EmptyState>
 		{:else}
 			<EmptyState
 				title={m.empty_title({ name: def.plural().toLowerCase() })}
@@ -293,6 +305,17 @@
 			</table>
 		</div>
 		<div class="flex items-center justify-end gap-3 border-t border-border px-4 py-3 text-sm text-text-muted">
+			<label for="list-limit">{m.rows_per_page()}</label>
+			<select
+				id="list-limit"
+				class="input h-8 w-20"
+				value={String(limit)}
+				onchange={(e) => navigate({ limit: e.currentTarget.value })}
+			>
+				{#each PAGE_SIZES as size (size)}
+					<option value={String(size)}>{size}</option>
+				{/each}
+			</select>
 			<span>{m.page_of({ from, to, count: rows.count })}</span>
 			<button
 				type="button"

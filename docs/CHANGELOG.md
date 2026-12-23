@@ -1,5 +1,27 @@
 # Changelog
 
+## Acceptance dry run (WBS 4.1–4.3) — 2026-12-23
+
+**Done**
+- Every case of docs/10 is scripted as a Playwright suite (`frontend/uat/`, one file per area A–P). `make uat` builds a fresh stack beside the normal one (project `triouat`, `https://localhost:9443`; :8443 is not touched), runs the 132 cases in order, writes [docs/uat/uat-log.md](uat/uat-log.md) and removes the stack. Each case records how it was checked (UI, API, shell) and what was observed.
+- Result on a fresh stack: **130 pass, 0 fail, 2 manual**. UAT-OPS-01 (15-minute setup on a clean machine) and UAT-A11Y-02 (screen reader) need a person. All automated Critical and High cases pass.
+- 18 defects found and fixed, each with a test: [docs/uat/defects.md](uat/defects.md). The ones that mattered most:
+  - D-12: saving the implementation groups twice silently deselected requirements;
+  - D-05: feature flags were not enforced;
+  - D-02: a duplicate domain name gave a 500.
+  - The others: D-17, dialog fields shared ids with the form behind them (accessibility); D-18, the dashboard ignored the domain switcher until a reload; D-14, a control's page did not list its risk scenarios; D-16, an executable stub could be uploaded as evidence; plus breadcrumbs, the create gate's error code, filters, page size, prefill from a reference control and the page shown while the API is down.
+- `backend/core/tests/fixtures/analytics_expected.json`, promised by docs/09, now exists: each demo persona's dashboard numbers, pinned by `test_seed_analytics.py`. UAT-RPT-01/02 compare the dashboard with it.
+- Checks: backend 531 tests, ruff, mypy, migrations, OpenAPI (`--fail-on-warn`); frontend svelte-check, prettier, eslint, 144 unit tests; E2E flows (11 passed, first-run skipped on a seeded stack).
+
+**Decisions**
+1. The dry run does not replace the persona testers or the sign-off (4.4): it is their starting point, with the defects already out of the way.
+2. Fixes follow the case, unless the case was wrong: five doc corrections (DOC-01…05), for example RSK-01 now uses the manager's own perimeter.
+3. Related tables on a detail page carry their module's feature flag and are left out while it is off, not shown as failed.
+
+**UI check:** done by the author, against the shared pieces each change reuses (list footer select, toolbar filters, empty state, error page, related table). A separate agent did not check it.
+
+**Open:** the product name: the logo reads TRIOPTIX, the product is Triopticks. LICENSE (OQ-24). A run on a clean host. The persona run and sign-off.
+
 ## After Gate G3 — product owner review items — 2026-12-23
 
 **Done**

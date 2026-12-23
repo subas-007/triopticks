@@ -6,7 +6,9 @@
 		errors,
 		hint
 	}: { name: string; label: string; checked?: boolean; errors?: string[] | null; hint?: string } = $props();
-	const id = $derived(`f-${name}`);
+	// Unique per instance: a dialog field never shares an id with the page form behind it (D-17).
+	const uid = $props.id();
+	const id = $derived(`f-${name}-${uid}`);
 	const invalid = $derived(Boolean(errors?.length));
 </script>
 

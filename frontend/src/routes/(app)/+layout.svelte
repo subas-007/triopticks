@@ -11,7 +11,7 @@
 	let { data, children } = $props();
 	let drawerOpen = $state(false);
 
-	const groups = $derived(visibleNav(data.user));
+	const groups = $derived(visibleNav(data.user, data.flags));
 	const footer = $derived(visibleFooter(data.user));
 	const title = $derived(String(page.data.title ?? m.product_name()));
 	const crumbs = $derived((page.data.crumbs as Crumb[] | undefined) ?? []);

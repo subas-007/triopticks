@@ -52,6 +52,7 @@ reloading replaces it and leaves everything else alone.
 | `make dev` | API on :8000 and the web app with hot reload on :5173 (after `make db migrate`) |
 | `make test` | backend tests with the coverage gate, then frontend unit tests |
 | `make e2e` | the Playwright flows E2E-1…6 and the axe accessibility suite against the stack; set `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` to an administrator |
+| `make uat` | the UAT dry run of docs/10 on a fresh, separate stack (`https://localhost:9443`, removed afterwards); writes `docs/uat/uat-log.md` |
 | `make lint` | ruff, mypy, prettier, eslint, svelte-check |
 | `make schema` | export and validate the OpenAPI schema to `docs/openapi.yaml` |
 

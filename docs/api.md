@@ -86,7 +86,7 @@ You see and revoke only your own tokens. A PAT carries the rights of its owner. 
 - **Lists only contain objects you may view.** Nothing outside your scope appears, and counts don't include it.
 - **An object outside your scope returns `404`, not `403`.** The API never confirms that something you may not see exists.
 - **An object you can see but may not change returns `403`** on `PATCH`, `PUT` and `DELETE`.
-- **Creating** needs the `add_<model>` right on the target folder. Without that right anywhere, `POST` returns `403` before the body is validated.
+- **Creating** needs the `add_<model>` right on the target folder. Without that right anywhere, `POST` returns `403` before the body is validated. A `folder` you may not create in returns the same `403`, whether you can see it or not.
 - **Linking** to another object (a foreign key or many-to-many field) needs view rights on that object. A link you can't see returns `400` with `"Object not found or not accessible."` on that field.
 - **Moving** an object to another folder needs `change_<model>` where it is now and `add_<model>` where it is going.
 - **Builtin** objects (builtin roles and groups) cannot be deleted. Trying returns `403`.

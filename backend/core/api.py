@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Iterator
 from typing import Any, ClassVar, cast
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models, transaction
 from django.db.models.deletion import Collector
 from django.http import StreamingHttpResponse
@@ -20,6 +21,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from global_settings.models import FeatureFlags
 from iam import rbac
 from iam.models import Folder, User
 
@@ -109,6 +111,20 @@ def from_library(obj: models.Model) -> bool:
     return getattr(obj, "library_id", None) is not None
 
 
+class FeatureFlagRequired(BasePermission):
+    """FR-PLT-04: a module switched off in Settings → Feature flags answers 403 on every request.
+
+    A viewset names its module with `feature_flag` (compliance, risk, assets, vulnerabilities,
+    evidence). Shared objects (applied controls, the library catalog, IAM) have none.
+    """
+
+    message = "This module is disabled."
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        flag = getattr(view, "feature_flag", None)
+        return flag is None or bool(FeatureFlags.load().merged().get(flag, False))
+
+
 class RBACPermissions(BasePermission):
     """Verb → permission on the object's IAM folder (LG-05). Create is checked in perform_create."""
 
@@ -138,7 +154,9 @@ class BaseModelViewSet(viewsets.ModelViewSet):
     """Querysets are always resolver-scoped: lists never leak, out-of-scope detail is 404."""
 
     model: ClassVar[type[models.Model]]
-    permission_classes = [RBACPermissions]
+    permission_classes = [FeatureFlagRequired, RBACPermissions]
+    #: The module this viewset belongs to (FR-PLT-04): while its flag is off, every request is 403.
+    feature_flag: ClassVar[str | None] = None
     lookup_value_regex = UUID_REGEX
     permission_overrides: ClassVar[dict[str, str]] = {}
     ordering: ClassVar[list[str]] = []
@@ -181,7 +199,32 @@ class BaseModelViewSet(viewsets.ModelViewSet):
         # so link-gate 400s never reveal anything to them.
         if not self.may_create_somewhere():
             raise PermissionDenied(CREATE_DENIED)
+        self.check_payload_folder(request)
         return super().create(request, *args, **kwargs)
+
+    def check_payload_folder(self, request: Request) -> None:
+        """LG-06 create-in-folder, before the link gates (UAT dry run D-04).
+
+        Where the folder comes straight from the payload, a folder the caller may not create in is
+        403 with the fixed message. A folder they cannot see, or that does not exist, gets the
+        same 403, so the answer never tells whether it exists. Viewsets that derive the folder from
+        a parent (`get_target_folder` overridden) keep the check in `perform_create`.
+        """
+        if type(self).get_target_folder is not BaseModelViewSet.get_target_folder:
+            return
+        raw = request.data.get("folder") if hasattr(request.data, "get") else None
+        if isinstance(raw, dict):
+            raw = raw.get("id")
+        if not raw:
+            return  # missing folder: validation answers with its own field error
+        try:
+            folder = Folder.objects.filter(pk=raw).first()
+        except ValueError, DjangoValidationError:  # not a UUID
+            folder = None
+        if folder is None or not rbac.is_access_allowed(
+            self.request.user, f"add_{self.model._meta.model_name}", folder
+        ):
+            raise PermissionDenied(CREATE_DENIED)
 
     def may_create_somewhere(self) -> bool:
         return rbac.holds_permission_anywhere(self.request.user, f"add_{self.model._meta.model_name}")

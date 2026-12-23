@@ -1,6 +1,7 @@
 /** BFF hooks (Spec §4.1, AT-FE-HOOKS): locale, the session from the httpOnly token, route guard. */
 import { redirect } from '@sveltejs/kit';
 import { sequence, type Handle } from '@sveltejs/kit/hooks';
+
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { backend, readJson, THEME_COOKIE, TOKEN_COOKIE } from '#lib/server/backend.ts';
 import type { CurrentUser, Theme } from '#lib/types.ts';
@@ -19,6 +20,8 @@ export const session: Handle = async ({ event, resolve }) => {
 	const token = event.cookies.get(TOKEN_COOKIE) ?? null;
 	event.locals.token = token;
 	event.locals.user = null;
+	// The API could not be asked who this is (down, or a 5xx). Not the same as signed out.
+	event.locals.unreachable = false;
 
 	if (token) {
 		try {
@@ -28,10 +31,11 @@ export const session: Handle = async ({ event, resolve }) => {
 			} else if (res.status === 401) {
 				event.cookies.delete(TOKEN_COOKIE, { path: '/' });
 				event.locals.token = null;
+			} else if (res.status >= 500) {
+				event.locals.unreachable = true;
 			}
 		} catch {
-			// Backend down: treat as signed out for this request; the page shows the error.
-			event.locals.token = null;
+			event.locals.unreachable = true;
 		}
 	}
 
@@ -41,7 +45,10 @@ export const session: Handle = async ({ event, resolve }) => {
 	event.locals.theme = theme;
 
 	const routeId = event.route.id ?? '';
-	if (routeId.startsWith('/(app)') && !event.locals.user) {
+	// Backend down (UAT-UI-08): keep the session instead of sending the user to sign in as if
+	// they had been logged out. The (app) layout answers 503, so the error page (with Retry)
+	// renders; an error thrown here would get SvelteKit's bare fallback page instead.
+	if (routeId.startsWith('/(app)') && !event.locals.user && !event.locals.unreachable) {
 		const next = event.url.pathname + event.url.search;
 		redirect(303, `/login?next=${encodeURIComponent(next)}`);
 	}

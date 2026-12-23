@@ -7,7 +7,7 @@ from typing import Any
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -73,13 +73,3 @@ class FeatureFlagsView(_SingletonView):
     def validate_value(self, value: dict[str, Any]) -> None:
         if any(not isinstance(v, bool) for v in value.values()):
             raise ValidationError({"value": ["Feature flags must be true or false."]})
-
-
-class FeatureFlagRequired(BasePermission):
-    """For module viewsets from Phase 2 on: set `feature_flag = "risk"` on the view."""
-
-    message = "This module is disabled."
-
-    def has_permission(self, request: Request, view: Any) -> bool:
-        flag = getattr(view, "feature_flag", None)
-        return flag is None or bool(FeatureFlags.load().merged().get(flag, False))

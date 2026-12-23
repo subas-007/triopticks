@@ -24,6 +24,7 @@
 | 10 | [UAT Test Cases](10-UAT-Test-Cases.md) | Business-facing acceptance scripts per persona | Business users |
 | 11 | [Risks & Open Questions](11-Risks-and-Open-Questions.md) | Project risk register + Spec ambiguities that need a decision before or during Phase 1 | Product owner |
 | 12 | [UI Design Baseline](12-UI-Design-Baseline.md) | Approved sidebar structure and colour palette | Product owner |
+| — | [UAT dry-run log](uat/uat-log.md) · [defects](uat/defects.md) | Automated run of 10 (`make uat`): per-case method, evidence, result; defects found and fixed | QA lead, product owner |
 | — | [ADRs](decisions/) | Decisions already taken where the Spec is silent | Tech lead |
 
 ## ID conventions used across the pack

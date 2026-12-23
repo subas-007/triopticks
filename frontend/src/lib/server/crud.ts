@@ -121,3 +121,30 @@ export async function loadPermissionOptions(event: RequestEvent): Promise<Choice
 	const list = res.ok ? ((await readJson<{ codename: string; name: string }[]>(res)) ?? []) : [];
 	return list.map((p) => ({ value: p.codename, label: `${p.codename} — ${p.name}` }));
 }
+
+/**
+ * The domain trail for breadcrumbs (UAT-ORG-03, UAT-UI-04): `folder` and its ancestors, outermost
+ * first, each linking to its domain page. The root is left out. A domain the user cannot view
+ * ends the trail there, so the crumbs never link to a page that would answer 404.
+ */
+export async function domainTrail(
+	event: RequestEvent,
+	folder: { id: string; str?: string } | null | undefined
+) {
+	const trail: { label: string; href: string }[] = [];
+	let id = folder?.id;
+	for (let depth = 0; id && depth < 10; depth++) {
+		const res = await api(event, `/folders/${id}/`);
+		if (!res.ok) break;
+		const f = await readJson<{
+			id: string;
+			name: string;
+			content_type: string;
+			parent_folder: { id: string } | null;
+		}>(res);
+		if (!f || f.content_type === 'GL') break;
+		trail.unshift({ label: f.name, href: `/folders/${f.id}` });
+		id = f.parent_folder?.id;
+	}
+	return trail;
+}

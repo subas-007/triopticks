@@ -105,7 +105,7 @@
 			{@render revisionTable()}
 		{/if}
 
-		{#each def.related ?? [] as rel (rel.id)}
+		{#each (def.related ?? []).filter((rel) => relatedRows(rel.id)) as rel (rel.id)}
 			{@render relatedTable(rel, relatedRows(rel.id))}
 		{/each}
 

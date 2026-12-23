@@ -42,6 +42,17 @@ INLINE_MIME = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 # Text that a browser could still run as a document.
 HTML_MARKERS = re.compile(rb"<\s*(!doctype\s+html|html|script|svg|iframe|body|head|object|embed)\b", re.I)
 UNSAFE_FILENAME = re.compile(r"[^\w.\- ]")
+# Executable headers, refused whatever libmagic calls the rest (it may say text/plain for a stub).
+EXECUTABLE_MAGIC = (
+    b"MZ",  # Windows PE / DOS
+    b"\x7fELF",  # Linux
+    b"\xfe\xed\xfa\xce",  # Mach-O 32
+    b"\xfe\xed\xfa\xcf",  # Mach-O 64
+    b"\xce\xfa\xed\xfe",
+    b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe",  # Mach-O universal / Java class
+)
+EXECUTABLE = "application/x-executable"
 
 TOO_BIG = "The file is larger than {limit} MB."
 NOT_ALLOWED = "This kind of file is not accepted ({mime})."
@@ -110,7 +121,7 @@ def check_upload(upload: Any) -> CheckedFile:
         raise ValidationError({"attachment": [EMPTY_FILE]})
     upload.seek(0)
     head = upload.read(SNIFF_BYTES)
-    mime = detect_mime(head, upload)
+    mime = EXECUTABLE if head.startswith(EXECUTABLE_MAGIC) else detect_mime(head, upload)
     if mime in DENIED_MIME or mime not in ALLOWED_MIME:
         raise ValidationError({"attachment": [NOT_ALLOWED.format(mime=mime)]})
     if mime.startswith("text/") and HTML_MARKERS.search(head):

@@ -1,10 +1,10 @@
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
-import { deleteAction, getJson, loadChoices, modelOr404 } from '#lib/server/crud.ts';
+import { deleteAction, domainTrail, getJson, loadChoices, modelOr404 } from '#lib/server/crud.ts';
 import { uploadAction } from '#lib/server/evidence.ts';
 import { labelOf } from '#lib/utils/crud.ts';
-import type { ApiErrors, ApiObject, Choice, Page } from '#lib/types.ts';
+import type { ApiErrors, ApiObject, Choice, Page, Ref } from '#lib/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,12 +28,16 @@ export const load: PageServerLoad = async (event) => {
 		else treeError = m.load_failed();
 	}
 	// Related tables (Spec §11.2): each loads on its own; a failure shows in that table only.
+	// A table from a module that is switched off (FR-PLT-04) is left out, not shown as failed.
+	const { flags } = await event.parent();
 	const related = await Promise.all(
-		(def.related ?? []).map(async (rel) => {
-			const res = await api(event, `/${rel.endpoint}/?${rel.param}=${event.params.id}&limit=100`);
-			const page = res.ok ? await readJson<Page<ApiObject>>(res) : null;
-			return { id: rel.id, rows: page?.results ?? [], count: page?.count ?? 0, failed: !res.ok };
-		})
+		(def.related ?? [])
+			.filter((rel) => !rel.flag || flags[rel.flag] !== false)
+			.map(async (rel) => {
+				const res = await api(event, `/${rel.endpoint}/?${rel.param}=${event.params.id}&limit=100`);
+				const page = res.ok ? await readJson<Page<ApiObject>>(res) : null;
+				return { id: rel.id, rows: page?.results ?? [], count: page?.count ?? 0, failed: !res.ok };
+			})
 	);
 	const relatedChoiceKeys = new Set(
 		(def.related ?? []).flatMap((rel) => rel.columns.map((c) => c.choices).filter(Boolean) as string[])
@@ -61,7 +65,12 @@ export const load: PageServerLoad = async (event) => {
 		tree,
 		treeError,
 		title: name,
-		crumbs: [{ label: def.plural(), href: `/${def.urlModel}` }, { label: name }]
+		// A nested domain shows where it sits: Domains › Finance › Payroll.
+		crumbs: [
+			{ label: def.plural(), href: `/${def.urlModel}` },
+			...(def.urlModel === 'folders' ? await domainTrail(event, obj.parent_folder as Ref | null) : []),
+			{ label: name }
+		]
 	};
 };
 

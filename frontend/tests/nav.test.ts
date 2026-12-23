@@ -96,3 +96,54 @@ describe('navData', () => {
 		expect(isCurrent('/users', '/user-groups')).toBe(false);
 	});
 });
+
+/** FR-PLT-04 / UAT-PLT-05: a module switched off disappears from the sidebar; the rest stays. */
+describe('feature flags', () => {
+	const all = Object.fromEntries(
+		[
+			'complianceassessment',
+			'requirementassignment',
+			'evidence',
+			'riskassessment',
+			'riskscenario',
+			'vulnerability',
+			'appliedcontrol',
+			'asset'
+		].map((m) => [`view_${m}`, ['f1']])
+	);
+	const analyst = { roles: ['Analyst'], permissions: all };
+	const shown = (flags: Record<string, boolean>) =>
+		visibleNav(analyst, flags).flatMap((g) => g.items.map((i) => i.href));
+
+	it('hides only the switched-off module', () => {
+		expect(shown({})).toEqual(expect.arrayContaining(['/risk-assessments', '/risk-scenarios', '/assets']));
+		const noRisk = shown({ risk: false });
+		expect(noRisk).not.toContain('/risk-assessments');
+		expect(noRisk).not.toContain('/risk-scenarios');
+		expect(noRisk).toEqual(
+			expect.arrayContaining(['/vulnerabilities', '/applied-controls', '/compliance-assessments'])
+		);
+		const noCompliance = shown({ compliance: false });
+		expect(noCompliance).not.toContain('/compliance-assessments');
+		expect(noCompliance).not.toContain('/my-assignments');
+		expect(noCompliance).not.toContain('/requirement-assignments');
+	});
+});
+
+/** UAT-UI-01: the user directory permission (pickers) alone does not open user administration. */
+describe('users item', () => {
+	it('needs view_usergroup as well as view_user', () => {
+		const reader = {
+			roles: ['Reader'],
+			permissions: { view_user: ['f1'], view_role: ['f1'], view_folder: ['f1'] }
+		};
+		const analyst = { roles: ['Analyst'], permissions: { view_user: ['f1'], view_usergroup: ['f1'] } };
+		const links = (u: typeof reader | typeof analyst) =>
+			visibleNav(u).flatMap((g) =>
+				g.items.flatMap((i) => (i.children ? i.children.map((c) => c.href) : [i.href]))
+			);
+		expect(links(reader)).not.toContain('/users');
+		expect(links(reader)).not.toContain('/user-groups');
+		expect(links(analyst)).toEqual(expect.arrayContaining(['/users', '/user-groups']));
+	});
+});

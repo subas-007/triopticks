@@ -50,12 +50,16 @@ class FolderSerializer(BaseModelSerializer):
         validators: ClassVar[list[Any]] = []  # sibling-name uniqueness is checked in validate()
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        parent = attrs.get("parent_folder") or (self.instance.parent_folder if self.instance else None)
+        # A new domain without a parent goes under the root (FolderViewSet.get_target_folder): check there.
+        parent = attrs.get("parent_folder") or (
+            self.instance.parent_folder if self.instance else Folder.get_root_folder()
+        )
         name = attrs.get("name", getattr(self.instance, "name", None))
         if self.instance is not None and self.instance.is_root and "parent_folder" in attrs:
             raise ValidationError({"parent_folder": ["The root folder cannot be moved."]})
         if parent is not None and name:
-            clash = Folder.objects.filter(parent_folder=parent, name=name)
+            # Case-insensitive, like control and asset names: "Finance" and "finance" side by side confuse.
+            clash = Folder.objects.filter(parent_folder=parent, name__iexact=name)
             if self.instance is not None:
                 clash = clash.exclude(pk=self.instance.pk)
             if clash.exists():

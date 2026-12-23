@@ -87,6 +87,9 @@ def _upload(client: Any, evidence: Evidence, content: bytes | None, name: str = 
         ("notes.txt", b"plain notes\n", 201),
         ("sneaky.txt", b"hello <script>alert(1)</script>", 400),
         ("script.exe", EXE, 400),
+        # A DOS stub libmagic calls text/plain; refused by its header (UAT-EVD-04, D-16).
+        ("tool.pdf", b"MZ" + b"\x90" * 1024, 400),
+        ("tool.txt", b"\x7fELF" + b"a" * 64, 400),
         ("shot.png", PNG, 201),
         ("bundle.zip", _zip(), 201),
         ("data.json", b'{"a": [1, 2, 3]}', 201),

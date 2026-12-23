@@ -7,3 +7,6 @@ project.inlang/cache/
 /e2e/.state.json
 /test-results/
 /playwright-report/
+
+# UAT dry run (make uat)
+/uat/.results.json

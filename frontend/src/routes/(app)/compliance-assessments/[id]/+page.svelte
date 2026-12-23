@@ -137,7 +137,9 @@
 						return async ({ result, update }) => {
 							savingGroups = false;
 							if (result.type === 'success') toast.success(m.updated());
-							await update();
+							// No form reset (D-12): it unticked every box while chosenGroups kept the saved
+							// choice, so the next save sent whatever was ticked after it: often nothing.
+							await update({ reset: false });
 						};
 					})}
 				>

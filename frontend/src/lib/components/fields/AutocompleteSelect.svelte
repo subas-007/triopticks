@@ -18,7 +18,8 @@
 		refs = {},
 		errors,
 		hint,
-		required = false
+		required = false,
+		onpick
 	}: {
 		name: string;
 		label: string;
@@ -33,9 +34,13 @@
 		errors?: string[] | null;
 		hint?: string;
 		required?: boolean;
+		/** Called with the chosen row as the API returned it (an endpoint search only). */
+		onpick?: (row: Record<string, unknown>) => void;
 	} = $props();
 
-	const id = $derived(`f-${name}`);
+	// Unique per instance: a dialog field never shares an id with the page form behind it (D-17).
+	const uid = $props.id();
+	const id = $derived(`f-${name}-${uid}`);
 	const listId = $derived(`${id}-list`);
 	let query = $state('');
 	let open = $state(false);
@@ -44,6 +49,8 @@
 	let loading = $state(false);
 	let failed = $state(false);
 	let known = $state<Record<string, string>>({});
+	// The rows behind the options found, for onpick (not reactive: read once, on pick).
+	const rowsByValue: Record<string, Record<string, unknown>> = {};
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	const selected = $derived<string[]>(
@@ -73,9 +80,11 @@
 			}
 			const body = (await res.json()) as { results?: Record<string, unknown>[] } | Record<string, unknown>[];
 			const rows = Array.isArray(body) ? body : (body.results ?? []);
-			found = rows.map((r) =>
-				toOption ? toOption(r) : { value: String(r.id), label: String(r.name ?? r.id) }
-			);
+			found = rows.map((r) => {
+				const option = toOption ? toOption(r) : { value: String(r.id), label: String(r.name ?? r.id) };
+				rowsByValue[option.value] = r;
+				return option;
+			});
 			for (const o of found) known[o.value] = o.label;
 		} catch {
 			found = [];
@@ -108,6 +117,8 @@
 		}
 		query = '';
 		active = -1;
+		const row = rowsByValue[option.value];
+		if (onpick && row) onpick(row);
 	}
 
 	function unpick(v: string) {

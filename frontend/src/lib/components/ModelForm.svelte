@@ -78,6 +78,20 @@
 		});
 	}
 
+	/** A picked row fills the named fields that are still empty; what was typed stays (FR-CTL-02). */
+	function fillFrom(field: FieldDef) {
+		const names = field.fills;
+		if (!names) return undefined;
+		return (row: Record<string, unknown>) => {
+			for (const name of names) {
+				const current = $form[name];
+				const empty = current === undefined || current === null || current === '';
+				// Through the store (not a copy), so the bound fields show the new values.
+				if (empty && row[name] !== undefined && row[name] !== null) $form[name] = row[name];
+			}
+		};
+	}
+
 	function fieldErrors(name: string): string[] | undefined {
 		return ($errors as Record<string, string[] | undefined>)[name];
 	}
@@ -153,6 +167,7 @@
 				bind:value={$form[field.name]}
 				endpoint={endpointFor(field)}
 				toOption={optionFor(field)}
+				onpick={fillFrom(field)}
 				{refs}
 				errors={fieldErrors(field.name)}
 				hint={field.hint?.()}

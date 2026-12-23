@@ -26,6 +26,14 @@
 		return Object.keys(parsed).join(', ') || m.none();
 	}
 
+	function filter(key: 'actor' | 'model', value: string) {
+		const url = new URL(page.url.href);
+		if (value) url.searchParams.set(key, value);
+		else url.searchParams.delete(key);
+		url.searchParams.delete('offset');
+		void goto(url, { reset: false });
+	}
+
 	function goOffset(offset: number) {
 		const url = new URL(page.url.href);
 		url.searchParams.set('offset', String(Math.max(0, offset)));
@@ -34,6 +42,25 @@
 </script>
 
 <section aria-label={m.audit_log_title()} class="card">
+	<!-- Filters (FR-PLT-02, UAT-PLT-02), written like the shared list toolbar. -->
+	<div class="flex flex-wrap items-end gap-3 border-b border-border p-4">
+		{#each [{ key: 'actor', label: m.f_user(), options: data.actors }, { key: 'model', label: m.audit_object(), options: data.models }] as const as f (f.key)}
+			<div>
+				<label class="sr-only" for="filter-{f.key}">{m.filter_by({ name: f.label })}</label>
+				<select
+					id="filter-{f.key}"
+					class="input w-44"
+					value={page.url.searchParams.get(f.key) ?? ''}
+					onchange={(e) => filter(f.key, e.currentTarget.value)}
+				>
+					<option value="">{f.label}</option>
+					{#each f.options as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
+				</select>
+			</div>
+		{/each}
+	</div>
 	{#if data.loadError}
 		<div class="p-4">
 			<ErrorBanner messages={data.loadError} onretry={() => goto(page.url.href, { refreshAll: true })} />
@@ -41,7 +68,9 @@
 	{:else if !data.page || data.page.results.length === 0}
 		<EmptyState
 			title={m.empty_title({ name: m.audit_log_title().toLowerCase() })}
-			body={m.empty_cannot_add()}
+			body={page.url.searchParams.get('actor') || page.url.searchParams.get('model')
+				? m.empty_filtered()
+				: m.empty_cannot_add()}
 		/>
 	{:else}
 		<div class="relative overflow-x-auto">

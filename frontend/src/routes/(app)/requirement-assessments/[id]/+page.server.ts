@@ -3,7 +3,7 @@ import { message, setError, superValidate } from 'sveltekit-superforms';
 import { zod as zod4 } from 'sveltekit-superforms/adapters/zod4';
 import { m } from '#lib/paraglide/messages.js';
 import { api, readJson, splitErrors } from '#lib/server/backend.ts';
-import { getJson } from '#lib/server/crud.ts';
+import { domainTrail, getJson } from '#lib/server/crud.ts';
 import { uploadAction } from '#lib/server/evidence.ts';
 import { gapAction, gapForm } from '#lib/server/gap.ts';
 import type { ApiErrors, ApiObject, Choice, Ref } from '#lib/types.ts';
@@ -82,8 +82,9 @@ export const load: PageServerLoad = async (event) => {
 		form: await superValidate(values, zod4(requirementSchema), { errors: false }),
 		gapForm: await gapForm(),
 		title,
+		// Domain › Audit › Requirement (UAT-UI-04).
 		crumbs: [
-			{ label: m.model_complianceassessment_plural(), href: '/compliance-assessments' },
+			...(await domainTrail(event, auditObj.folder as Ref | null)),
 			{ label: audit.str, href: `/compliance-assessments/${audit.id}` },
 			{ label: title }
 		]

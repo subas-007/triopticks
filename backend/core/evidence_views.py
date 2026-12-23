@@ -122,6 +122,7 @@ class EvidenceFilter(django_filters.FilterSet):
 
 
 class EvidenceViewSet(BaseModelViewSet):
+    feature_flag = "evidence"
     model = Evidence
     serializer_class = EvidenceSerializer
     filterset_class = EvidenceFilter
@@ -215,6 +216,8 @@ class PassthroughRenderer(renderers.BaseRenderer):
 
 class EvidenceRevisionViewSet(BaseModelViewSet):
     """Revisions are immutable (FR-EVD-02): create, read and delete only."""
+
+    feature_flag = "evidence"
 
     model = EvidenceRevision
     serializer_class = RevisionSerializer

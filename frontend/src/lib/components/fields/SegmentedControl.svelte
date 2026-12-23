@@ -21,7 +21,9 @@
 		required?: boolean;
 		disabled?: boolean;
 	} = $props();
-	const id = $derived(`f-${name}`);
+	// Unique per instance: a dialog field never shares an id with the page form behind it (D-17).
+	const uid = $props.id();
+	const id = $derived(`f-${name}-${uid}`);
 	const invalid = $derived(Boolean(errors?.length));
 	const describedBy = $derived(
 		[hint ? `${id}-hint` : '', invalid ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined

@@ -311,3 +311,19 @@ def test_create_with_links_as_the_form_sends_them(admin_client, corp, admin_user
     copy = admin_client.post(f"{URL}{resp.json()['id']}/duplicate/").json()
     assert [e["id"] for e in copy["evidences"]] == [str(proof.pk)]
     assert _create(admin_client, corp, name="Bare", evidences=[]).status_code == 201
+
+
+def test_search_matches_the_reference_control(admin_client, corp, root):
+    """UAT-UI-06 (dry run D-09): "MFA" finds the control made from RC-MFA."""
+    ref = ReferenceControl.objects.create(
+        name="Multi-factor authentication",
+        ref_id="RC-MFA",
+        folder=root,
+        category="technical",
+        urn="urn:t:risk:reference_control:mfa2",
+    )
+    made = admin_client.post(URL, {"folder": str(corp.pk), "reference_control": str(ref.pk)}, format="json")
+    assert made.status_code == 201, made.content
+    admin_client.post(URL, {"folder": str(corp.pk), "name": "Unrelated"}, format="json")
+    found = admin_client.get(f"{URL}?search=MFA").json()["results"]
+    assert [r["id"] for r in found] == [made.json()["id"]]

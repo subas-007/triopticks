@@ -269,7 +269,7 @@
 	"library_loaded_col": "Loaded",
 	"libraries_empty": "No library is stored yet. Upload a library file to add one.",
 	"library_choose_file": "Choose a library file to upload.",
-	"objects_summary": "{requirements} requirements, {controls} controls, {threats} threats, {matrices} matrices",
+	"objects_summary": "Requirements {requirements} · Controls {controls} · Threats {threats} · Matrices {matrices}",
 	"token_revoke_title": "Revoke {name}?",
 	"token_revoke_body": "Scripts using this token stop working at once.",
 	"library_too_large": "The file is larger than 10 MB.",
@@ -294,7 +294,16 @@
 	"metric_progress": "Progress",
 	"metric_compliance": "Compliance",
 	"metric_score": "Score",
-	"metric_distribution": "Results of {count} requirements",
+	"metric_distribution": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Results of {count} requirement",
+				"countPlural=*": "Results of {count} requirements"
+			}
+		}
+	],
 	"ca_mark_done": "Mark as done",
 	"ca_lock": "Lock",
 	"ca_unlock": "Unlock",
@@ -345,7 +354,7 @@
 	"f_linked_requirements": "Linked requirements",
 	"f_result": "Result",
 	"f_audit": "Audit",
-	"hint_reference_control": "Name, category and function are filled in from it when left empty.",
+	"hint_reference_control": "Choosing one fills in the name, category and function while they are empty. You can change them.",
 	"hint_link": "An http or https address.",
 	"hint_progress": "From 0 to 100.",
 	"hint_cost": "In the platform currency.",
@@ -354,6 +363,8 @@
 	"duplicated": "Copy created.",
 	"related_requirements": "Requirements using this control",
 	"related_empty": "No requirement uses this control yet.",
+	"related_scenarios": "Risk scenarios using this control",
+	"related_scenarios_empty": "No risk scenario uses this control yet.",
 	"f_cost": "Cost",
 	"cost_value": "Build {build} · run {run} a year",
 	"gap_open": "Create control from gap",
@@ -486,7 +497,16 @@
 	"ra_locked_notice": "This risk assessment is locked. Unlock it to make changes.",
 	"ra_heatmaps_title": "Risk heatmaps",
 	"ra_heatmap_caption": "{stage}: scenarios per probability and impact. Select a cell to list its scenarios.",
-	"ra_unrated": "{count} scenarios are not rated yet.",
+	"ra_unrated": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} scenario is not rated yet.",
+				"countPlural=*": "{count} scenarios are not rated yet."
+			}
+		}
+	],
 	"ra_heatmap_note": "Level = matrix[probability][impact]. Levels are qualitative, not a financial estimate.",
 	"ra_cell_filter": "{stage}: probability {probability}, impact {impact}",
 	"ra_no_scenarios": "Add a scenario to rate a risk on this assessment's matrix.",

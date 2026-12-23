@@ -200,6 +200,7 @@ class ComplianceAssessmentSerializer(BaseModelSerializer):
 
 
 class ComplianceAssessmentViewSet(BaseModelViewSet):
+    feature_flag = "compliance"
     model = ComplianceAssessment
     serializer_class = ComplianceAssessmentSerializer
     filterset_fields: ClassVar = ["folder", "perimeter", "framework", "status", "filtering_labels"]
@@ -475,6 +476,8 @@ class RequirementAssessmentSerializer(BaseModelSerializer):
 
 class RequirementAssessmentViewSet(BaseModelViewSet):
     """Created with their audit and deleted with it; here they are only read and updated."""
+
+    feature_flag = "compliance"
 
     model = RequirementAssessment
     serializer_class = RequirementAssessmentSerializer

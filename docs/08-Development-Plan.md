@@ -95,10 +95,10 @@ Roughly 16 weeks end to end (1 week readiness, 14 weeks build, 2 weeks UAT, over
 ### Acceptance
 | WBS | Task | Output |
 |---|---|---|
-| 4.1 | UAT environment = compose + seeded demo on a clean host | UAT env |
-| 4.2 | Execute 10-UAT-Test-Cases with persona testers | UAT log |
-| 4.3 | Triage, fix, regress | Defect log |
-| 4.4 | Sign-off meeting against 07 SC-01…SC-18 | Signed acceptance |
+| 4.1 | UAT environment = compose + seeded demo on a clean host | UAT env. **Dry run done 2026-12-23**: `make uat` builds a fresh, separate stack (`triouat`, :9443). A run on a really clean host remains (UAT-OPS-01). |
+| 4.2 | Execute 10-UAT-Test-Cases with persona testers | UAT log. **Dry run done 2026-12-23**: all 132 cases scripted; 130 pass, 2 manual (OPS-01 clean-host timing, A11Y-02 screen reader) — [uat/uat-log.md](uat/uat-log.md). The persona testers' run remains. |
+| 4.3 | Triage, fix, regress | Defect log. **Dry run done 2026-12-23**: 18 defects found and fixed with regression tests, 5 doc corrections — [uat/defects.md](uat/defects.md). |
+| 4.4 | Sign-off meeting against 07 SC-01…SC-18 | Signed acceptance (owner) |
 
 ## 4. Dependencies (critical path)
 

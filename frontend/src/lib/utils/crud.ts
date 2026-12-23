@@ -48,6 +48,8 @@ export interface FieldDef {
 	shape?: 'objective' | 'hours';
 	/** Shown (and sent) only while another field has this value, e.g. objectives for primary assets. */
 	showIf?: { field: string; equals: string };
+	/** fk: fields of the same name filled in from the chosen row while still empty (FR-CTL-02). */
+	fills?: string[];
 }
 
 export type ColumnKind =
@@ -93,6 +95,8 @@ export interface RelatedDef {
 	columns: ColumnDef[];
 	/** The page each row opens. */
 	href: string;
+	/** The feature flag of the module these rows belong to: no table while it is off. */
+	flag?: string;
 }
 
 export interface FilterDef {
@@ -861,7 +865,8 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 				kind: 'fk',
 				target: 'reference-controls',
 				nullable: true,
-				hint: () => m.hint_reference_control()
+				hint: () => m.hint_reference_control(),
+				fills: ['name', 'category', 'csf_function']
 			},
 			ctlSelect('category', () => m.f_category()),
 			ctlSelect('csf_function', () => m.f_csf_function()),
@@ -933,6 +938,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		related: [
 			{
 				id: 'requirements',
+				flag: 'compliance',
 				title: () => m.related_requirements(),
 				empty: () => m.related_empty(),
 				endpoint: 'requirement-assessments',
@@ -947,6 +953,27 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 						label: () => m.f_result(),
 						kind: 'choice',
 						choices: 'requirement-assessments/result'
+					}
+				]
+			},
+			{
+				// Existing or additional, in one list (UAT-CTL-06).
+				id: 'scenarios',
+				flag: 'risk',
+				title: () => m.related_scenarios(),
+				empty: () => m.related_scenarios_empty(),
+				endpoint: 'risk-scenarios',
+				param: 'control',
+				href: '/risk-scenarios',
+				columns: [
+					refId,
+					nameCol,
+					{ field: 'risk_assessment', label: () => m.f_risk_assessment(), kind: 'fk' },
+					{
+						field: 'treatment',
+						label: () => m.f_treatment(),
+						kind: 'choice',
+						choices: 'risk-scenarios/treatment'
 					}
 				]
 			}
@@ -1127,6 +1154,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 		related: [
 			{
 				id: 'scenarios',
+				flag: 'risk',
 				title: () => m.model_riskscenario_plural(),
 				empty: () => m.asset_no_scenarios(),
 				endpoint: 'risk-scenarios',
@@ -1140,6 +1168,7 @@ export const REGISTRY: Record<UrlModel, ModelDef> = {
 			},
 			{
 				id: 'vulnerabilities',
+				flag: 'vulnerabilities',
 				title: () => m.model_vulnerability_plural(),
 				empty: () => m.asset_no_vulnerabilities(),
 				endpoint: 'vulnerabilities',

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import grant
-from core.models import Perimeter
+from core.models import Evidence, Perimeter
 from iam.models import Folder, Role, RoleAssignment, User, UserGroup
 
 pytestmark = pytest.mark.django_db
@@ -32,11 +32,29 @@ def test_create_in_visible_folder_without_add_is_403(corp, make_user, client_for
     assert resp.status_code == 403 and resp.json() == {"detail": CREATE_DENIED}
 
 
-def test_link_to_invisible_object_is_400(corp, other, make_user, client_for):
+@pytest.mark.parametrize("target", ["other", "missing", "not-a-uuid"])
+def test_create_in_invisible_or_unknown_folder_is_the_same_403(corp, other, make_user, client_for, target):
+    """UAT-RBAC-05 / LG-06: the create gate runs before the link gates, and answers the same 403
+    whether the folder is out of scope, missing or malformed, so it never confirms a folder exists."""
     user = make_user()
     grant(user, corp, "Analyst")
-    resp = client_for(user).post("/api/perimeters/", {"name": "X", "folder": str(other.pk)}, format="json")
-    assert resp.status_code == 400 and resp.json() == {"folder": ["Object not found or not accessible."]}
+    folder = {"other": str(other.pk), "missing": "00000000-0000-0000-0000-000000000000", "not-a-uuid": "x"}[
+        target
+    ]
+    resp = client_for(user).post("/api/perimeters/", {"name": "X", "folder": folder}, format="json")
+    assert resp.status_code == 403 and resp.json() == {"detail": CREATE_DENIED}
+
+
+def test_link_to_invisible_object_is_400(corp, other, make_user, client_for):
+    evidence = Evidence.objects.create(name="Elsewhere", folder=other)
+    user = make_user()
+    grant(user, corp, "Analyst")
+    resp = client_for(user).post(
+        "/api/applied-controls/",
+        {"name": "X", "folder": str(corp.pk), "evidences": [str(evidence.pk)]},
+        format="json",
+    )
+    assert resp.status_code == 400 and resp.json() == {"evidences": ["Object not found or not accessible."]}
 
 
 def test_perimeter_requires_domain_and_unique_name(corp, root, admin_client):
@@ -111,6 +129,43 @@ def test_domain_create_and_cascade_info(admin_client):
     assert info["str"] == "Finance" and info["objects"]["perimeters"] == 1
     assert admin_client.delete(f"/api/folders/{domain.pk}/").status_code == 204
     assert not Perimeter.objects.filter(name="Ledger").exists()
+
+
+@pytest.mark.parametrize("second", ["Finance", "finance", " FINANCE"])
+def test_top_level_domain_name_clash_is_a_field_error(admin_client, second):
+    """UAT dry run D-02: a second top-level domain of the same name was a 500 (no parent sent)."""
+    assert admin_client.post("/api/folders/", {"name": "Finance"}, format="json").status_code == 201
+    resp = admin_client.post("/api/folders/", {"name": second}, format="json")
+    assert resp.status_code == 400, resp.content
+    assert resp.json() == {"name": ["A domain with this name already exists here."]}
+
+
+def test_sub_domain_name_clash_and_same_name_elsewhere(admin_client, make_domain):
+    a, b = make_domain("A"), make_domain("B")
+    make_domain("Payroll", a)
+    clash = admin_client.post("/api/folders/", {"name": "payroll", "parent_folder": str(a.pk)}, format="json")
+    assert clash.status_code == 400
+    other = admin_client.post("/api/folders/", {"name": "Payroll", "parent_folder": str(b.pk)}, format="json")
+    assert other.status_code == 201
+
+
+def test_database_conflict_is_409_not_500(admin_client, monkeypatch):
+    """The safety net: a unique constraint that validation missed answers 409 with a plain message."""
+    from django.db import IntegrityError
+
+    from core.exceptions import CONFLICT
+    from iam.views import FolderSerializer
+
+    monkeypatch.setattr(FolderSerializer, "validate", lambda self, attrs: attrs)
+    assert admin_client.post("/api/folders/", {"name": "Twin"}, format="json").status_code == 201
+
+    def boom(*args, **kwargs):
+        raise IntegrityError('duplicate key value violates unique constraint "x"')
+
+    monkeypatch.setattr(FolderSerializer, "save", boom)
+    resp = admin_client.post("/api/folders/", {"name": "Twin"}, format="json")
+    assert resp.status_code == 409
+    assert resp.json() == {"detail": CONFLICT}
 
 
 def test_domain_cannot_move_under_its_descendant(admin_client, make_domain):

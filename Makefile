@@ -3,7 +3,9 @@ SHELL := /bin/sh
 COMPOSE := COMPOSE_BAKE=false docker compose
 DEV_ENV := DJANGO_DEBUG=True DB_HOST=localhost DB_PORT=5432
 
-.PHONY: env setup db migrate seed dev test test-backend test-frontend e2e up down logs schema lint
+.PHONY: env setup db migrate seed dev test test-backend test-frontend e2e uat up down logs schema lint
+# The UAT dry run's own stack (project triouat, https://localhost:9443): never the one on :8443.
+UAT_COMPOSE := $(COMPOSE) -p triouat -f docker-compose.yml -f frontend/uat/compose.uat.yml
 
 env:  ## create .env from .env.example with random secrets (needs only a POSIX shell); keeps an existing one
 	@[ -f .env ] || { \
@@ -40,6 +42,16 @@ test-frontend:
 
 e2e: env  ## E2E flows 1-6 + axe; needs E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD
 	E2E_CLOCK_ENABLED=True $(COMPOSE) up -d --build --wait && cd frontend && pnpm exec playwright test
+
+uat: env  ## UAT dry run of docs/10 on a FRESH separate stack (:9443), log in docs/uat/uat-log.md, stack removed
+	$(UAT_COMPOSE) down -v
+	E2E_CLOCK_ENABLED=True $(UAT_COMPOSE) up -d --build --wait
+	cd frontend && set -a && . ../.env && set +a && export COMPOSE_BAKE=false && \
+	  E2E_BASE_URL=https://localhost:9443 UAT_DEMO_PASSWORD="$$DEMO_PASSWORD" \
+	  UAT_COMPOSE="docker compose -p triouat -f ../docker-compose.yml -f uat/compose.uat.yml" \
+	  pnpm exec playwright test -c playwright.uat.config.ts; status=$$?; \
+	  E2E_BASE_URL=https://localhost:9443 node uat/report.ts; \
+	  cd .. && $(UAT_COMPOSE) down -v; exit $$status
 
 up: env  ## full stack behind Caddy on https://localhost:8443
 	$(COMPOSE) up -d --build --wait

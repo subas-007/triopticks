@@ -156,7 +156,14 @@ class AppliedControlViewSet(BaseModelViewSet):
     model = AppliedControl
     serializer_class = AppliedControlSerializer
     filterset_class = AppliedControlFilter
-    search_fields: ClassVar = ["name", "ref_id", "description"]
+    # The reference control too: "MFA" finds the control made from RC-MFA (UAT-UI-06).
+    search_fields: ClassVar = [
+        "name",
+        "ref_id",
+        "description",
+        "reference_control__ref_id",
+        "reference_control__name",
+    ]
     ordering_fields: ClassVar = [
         "ref_id",
         "name",

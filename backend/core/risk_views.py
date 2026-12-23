@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, ClassVar
 
 import django_filters
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -118,6 +118,7 @@ class RiskAssessmentSerializer(BaseModelSerializer):
 
 
 class RiskAssessmentViewSet(BaseModelViewSet):
+    feature_flag = "risk"
     model = RiskAssessment
     serializer_class = RiskAssessmentSerializer
     filterset_fields: ClassVar = ["folder", "perimeter", "risk_matrix", "status", "filtering_labels"]
@@ -359,6 +360,9 @@ class RiskScenarioSerializer(BaseModelSerializer):
 
 class RiskScenarioFilter(django_filters.FilterSet):
     high = django_filters.BooleanFilter(method="filter_high", label="High risk (LG-21)")
+    control = django_filters.UUIDFilter(
+        method="filter_control", label="Uses this applied control (existing or additional)"
+    )
     current_level = django_filters.NumberFilter()
     residual_level = django_filters.NumberFilter()
     current_proba = django_filters.NumberFilter()
@@ -386,8 +390,13 @@ class RiskScenarioFilter(django_filters.FilterSet):
         q = high_q(self.request.user)
         return qs.filter(q) if value else qs.exclude(q)
 
+    def filter_control(self, qs: Any, name: str, value: Any) -> Any:
+        # A control's detail page lists every scenario it treats, in either list (UAT-CTL-06).
+        return qs.filter(Q(existing_applied_controls=value) | Q(applied_controls=value)).distinct()
+
 
 class RiskScenarioViewSet(BaseModelViewSet):
+    feature_flag = "risk"
     model = RiskScenario
     serializer_class = RiskScenarioSerializer
     filterset_class = RiskScenarioFilter

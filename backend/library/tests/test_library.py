@@ -354,12 +354,12 @@ def test_analyst_keeps_local_controls_and_threats_in_a_domain(make_user, client_
     threat = client.post("/api/threats/", {"name": "Tailgating", "folder": str(acme.pk)}, format="json")
     assert threat.status_code == 201
     assert client.delete(f"/api/threats/{threat.json()['id']}/").status_code == 204
-    # never in root or a domain the analyst cannot see
+    # never in root or a domain the analyst cannot see: the create gate answers first (LG-06 order)
     assert (
-        client.post("/api/threats/", {"name": "x", "folder": str(root.pk)}, format="json").status_code == 400
+        client.post("/api/threats/", {"name": "x", "folder": str(root.pk)}, format="json").status_code == 403
     )
     assert (
-        client.post("/api/threats/", {"name": "x", "folder": str(other.pk)}, format="json").status_code == 400
+        client.post("/api/threats/", {"name": "x", "folder": str(other.pk)}, format="json").status_code == 403
     )
     assert (
         client_for(reader)

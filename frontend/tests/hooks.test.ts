@@ -5,6 +5,7 @@ vi.mock('$app/env/private', () => ({ PUBLIC_BACKEND_API_URL: 'http://api.test/ap
 
 const { session } = await import('../src/hooks.server.ts');
 const proxy = await import('../src/routes/fe-api/[...path]/+server.ts');
+const { load: appLayout } = await import('../src/routes/(app)/+layout.server.ts');
 
 type Cookies = {
 	get: (n: string) => string | undefined;
@@ -80,6 +81,28 @@ describe('session hook', () => {
 			status: 303
 		});
 		expect(e.cookies.delete).toHaveBeenCalledWith('token', { path: '/' });
+	});
+
+	it('keeps the session and answers 503 when the API is down (UAT-UI-08)', async () => {
+		for (const fetchMock of [
+			vi.fn(async () => {
+				throw new TypeError('fetch failed');
+			}),
+			vi.fn(async () => new Response('', { status: 502 }))
+		]) {
+			vi.stubGlobal('fetch', fetchMock);
+			const e = event({ routeId: '/(app)/analytics', path: '/analytics', cookies: { token: 'T' } });
+			const res = await session({ event: e as never, resolve: resolve as never });
+			expect(res.status).toBe(200); // no sign-in redirect: the (app) layout answers 503
+			expect(e.locals.unreachable).toBe(true);
+			expect(e.cookies.delete).not.toHaveBeenCalled();
+			await expect(
+				appLayout({ locals: e.locals, cookies: e.cookies } as never) as Promise<unknown>
+			).rejects.toMatchObject({
+				status: 503,
+				body: { message: 'The server could not be reached. Try again.' }
+			});
+		}
 	});
 
 	it('leaves public routes alone', async () => {

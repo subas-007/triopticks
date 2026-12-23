@@ -140,6 +140,37 @@ def test_global_settings_and_flags(make_domain, make_user, client_for, admin_cli
     assert flags.json()["value"]["risk"] is False
 
 
+MODULE_PATHS = {
+    "compliance": [
+        "/api/compliance-assessments/",
+        "/api/requirement-assessments/",
+        "/api/requirement-assignments/",
+    ],
+    "risk": ["/api/risk-assessments/", "/api/risk-scenarios/"],
+    "assets": ["/api/assets/"],
+    "vulnerabilities": ["/api/vulnerabilities/"],
+    "evidence": ["/api/evidences/", "/api/evidence-revisions/"],
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("module", list(MODULE_PATHS))
+def test_disabled_module_is_403_for_everyone_and_others_stay(module, admin_client):
+    """FR-PLT-04 / UAT-PLT-05 (dry run D-05): flags were stored but not enforced."""
+    for path in MODULE_PATHS[module]:
+        assert admin_client.get(path).status_code == 200, path
+    admin_client.patch("/api/settings/feature-flags/", {"value": {module: False}}, format="json")
+    for path in MODULE_PATHS[module]:
+        resp = admin_client.get(path)
+        assert resp.status_code == 403 and resp.json() == {"detail": "This module is disabled."}, path
+        assert admin_client.post(path, {}, format="json").status_code == 403, path
+    others = [p for m, paths in MODULE_PATHS.items() if m != module for p in paths]
+    for path in [*others, "/api/applied-controls/", "/api/frameworks/", "/api/perimeters/"]:
+        assert admin_client.get(path).status_code == 200, path
+    admin_client.patch("/api/settings/feature-flags/", {"value": {module: True}}, format="json")
+    assert admin_client.get(MODULE_PATHS[module][0]).status_code == 200
+
+
 # --- audit log (FR-PLT-02) -------------------------------------------------------------------
 
 

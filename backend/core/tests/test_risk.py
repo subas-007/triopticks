@@ -234,6 +234,24 @@ def test_scenario_links_and_folder(admin_client, assessment, corp, matrix):
     }
 
 
+def test_scenarios_filter_by_control_in_either_list(admin_client, assessment, corp):
+    """A control's detail page lists every scenario it treats, existing or additional (UAT-CTL-06)."""
+    control = AppliedControl.objects.create(name="MFA", folder=corp, ref_id="AC-1")
+    other = AppliedControl.objects.create(name="Backups", folder=corp, ref_id="AC-2")
+    _scenario(admin_client, assessment, name="Phishing", existing_applied_controls=[str(control.pk)])
+    _scenario(
+        admin_client,
+        assessment,
+        name="Account takeover",
+        existing_applied_controls=[str(control.pk)],
+        applied_controls=[str(control.pk)],
+    )
+    _scenario(admin_client, assessment, name="Stolen laptop", applied_controls=[str(control.pk)])
+    _scenario(admin_client, assessment, name="Ransomware", existing_applied_controls=[str(other.pk)])
+    rows = admin_client.get(RS_URL, {"control": str(control.pk)}).json()["results"]
+    assert sorted(r["name"] for r in rows) == ["Account takeover", "Phishing", "Stolen laptop"]
+
+
 def test_scenario_cannot_move_assessment(admin_client, assessment, perimeter, matrix):
     other = RiskAssessment.objects.create(
         name="Other", perimeter=perimeter, folder=perimeter.folder, risk_matrix=matrix, ref_id="RA-9"

@@ -16,8 +16,12 @@
 			? m.error_403_body()
 			: status === 404
 				? m.error_404_body()
-				: m.error_500_body()
+				: status === 503
+					? m.server_unreachable()
+					: m.error_500_body()
 	);
+	// A server error may pass: offer to try the same page again (UAT-UI-08).
+	const retryable = $derived(status >= 500);
 </script>
 
 <svelte:head><title>{title} · {m.product_name()}</title></svelte:head>
@@ -27,6 +31,13 @@
 		<p class="text-sm font-semibold text-text-muted">{status}</p>
 		<h1 class="mt-2 text-2xl font-semibold text-text">{title}</h1>
 		<p class="mt-2 text-sm text-text-muted">{body}</p>
-		<a class="btn-primary mt-6" href="/">{m.back_home()}</a>
+		<div class="mt-6 flex justify-center gap-3">
+			{#if retryable}
+				<button type="button" class="btn-primary" onclick={() => location.reload()}>{m.retry()}</button>
+				<a class="btn-secondary" href="/">{m.back_home()}</a>
+			{:else}
+				<a class="btn-primary" href="/">{m.back_home()}</a>
+			{/if}
+		</div>
 	</div>
 </main>
